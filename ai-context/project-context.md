@@ -1,0 +1,157 @@
+# Keyboard Planner (`ai03-kb-planner`) — Project Context & Handoff Guide
+
+Read this document at the start of a new session to understand the project's purpose, architecture, invariants, module layout, and framework specifics without inspecting every file.
+
+For full original design rationale and requirements, see [original-brainstorming.md](./original-brainstorming.md) and [original-architecture.md](./original-architecture.md) - note that these documents may be out of date due to adjustments to project goals and spec after initial bringup.  
+
+---
+
+## 1. Project Overview & Current Status
+
+**Keyboard Planner** is a local-first, CAD-minded web app for designing mechanical and low-profile computer keyboard layouts—built as a modern, precision-exact alternative to legacy Keyboard Layout Editor (KLE).
+
+### Shipped (v1 Complete — Phases 1–5 + Refinements)
+- **Exact Precision Engine:** 30-digit `decimal.js` coordinate/transform storage (`0.49999999U` drift eliminated), rigid `U → mm` transforms (no shear on non-square pitches like `18 × 17 mm` Choc), nested rotated groups with local `rotationOrigin`.
+- **Key Geometry:** Base element (defines switch/stem center & rotation pivot) + single optional secondary element (`keytop` for L-shapes like ISO/Big-Ass Enter, `stepped` for Stepped Caps Lock / Center-Stepped 1.5U), analytical union-before-inset, independent X/Y keycap insets (linked by default), outer + optional separate inner corner fillets, and inheritable keytop insets/corner radius/surface-only shading (`flat` / `spherical` / `cylindrical`) with presets.
+- **Full Inheritance:** Root → Subgroup → Key inheritance with `Inherited` badges, `Reset` buttons, `"Mixed"` multi-select editing, and disabled+tooltip controls on mixed key+group selections. Pitch is per-group; keycap size & fillets, keytop settings, colors, fonts, legend styles, and switch type inherit down to individual keys.
+- **Collision & Clearance Checking:** `Unit Bounds` (default), `Keycap Clearance` (configurable `mm` threshold, default `0.35 mm`), or `None`, with always-visible status dialog (green when clean, expandable red/orange issue list with click-to-jump), live 2-key clearance calipers, and mode-aware live clearance feedback during `M` Move Mode.
+- **Interactive Editor:** 60fps Canvas 2D viewport (scroll zoom, middle/`Space+drag` pan, marquee-only canvas drag with CAD L→R enclosed / R→L crossing selection, double-click/Enter group isolation with breadcrumbs + dotted box), Affinity-style Layer Tree (subgroups first, padlock toggles, drag-reparenting with cross-pitch conversion warning modal), 3-tab Bottom Details Pane (`Physical`, `Cosmetic`, `Manufacturing Options`), `M` Move Mode (auto-anchor delta with exact `decimal.js` grid/corner/edge/center snapping + `Shift` free-form), H/V mirroring, copy/paste/duplicate, undo/redo with coalescing, `localStorage` autosave.
+- **Legends, Fonts & Symbols:** 12-position legends with CSS `break-word` wrapping and `\n` / `Enter` forced line breaks (no horizontal squishing), homing indicators (`none | bar | dot | scoop`), curated self-hosted fonts (`Google Sans Flex` pre-instanced static `ROND=100`, `Inter`, `Outfit`, `LINE Seed JP`, `Noto Sans` + `Noto Sans Symbols / Symbols 2 / Math`), and portaled Unicode keyboard glyph picker.
+- **Import, Export, Print & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters), PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
+
+### Planned Future Work (Post-v1)
+- **Manufacturing tabs:** Plate/PCB generation, switch orientations (`0°/90°/180°/270°`), stabilizers, custom/offset switch stems (e.g., 6U off-center spacebars), additional keytop presets, and optional adaptive legend sizing for single-char vs. multi-char legends.
+
+---
+
+## 2. Tech Stack, Scripts & Solid.js 2.0 Specifics
+
+- **Environment:** Node.js `>=22.12` (local `v24.16.0`), `pnpm`.
+- **Core Stack:** **Solid.js 2.0** (`solid-js@^2.0.5`, `@solidjs/web@^2.0.5`, `@solidjs/vite-plugin@^3.0.1`), **Vite 8**, **TypeScript** (`strict: true`, `noUncheckedIndexedAccess: true`), **Tailwind CSS v4** (`@tailwindcss/vite`), **HTML5 Canvas 2D**, **Vitest 5**.
+- **Key Libraries:** `decimal.js`, `json5`, `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
+- **Commands:**
+  - `pnpm dev` — start Vite dev server
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**9 files, 42 tests**)
+  - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
+  - `pnpm typecheck` — `tsc --noEmit`
+
+### Crucial Solid.js 2.0 Gotchas (Do Not Use Solid 1.x APIs)
+1. **Imports:** Core reactivity (`createSignal`, `createMemo`, `createEffect`, `For`, `Show`, `onCleanup`) comes from `"solid-js"`. DOM mounting (`render`, `Portal`, `JSX` types) comes from `"@solidjs/web"`. There is no `solid-js/web` or `solid-js/store` subpath.
+2. **Two-phase `createEffect`:** Solid 2.0's `createEffect(compute, effectFn)` tracks reactive reads ONLY in `compute` and runs untracked side effects in `effectFn(next, prev)` (which may return a cleanup function). There is no `onMount` — use `createEffect(() => undefined, () => { /* mount */; return () => { /* cleanup */ }; })`.
+3. **Strict lowercase HTML attributes in JSX:** Use `inputmode="decimal"`, `tabindex={-1}`, `draggable={cond ? "true" : "false"}` (not camelCase `inputMode`, `tabIndex`, or boolean `draggable`).
+4. **Heavy libraries stay lazy-loaded:** Keep `pdf-lib`, `opentype.js`, `@jsquash/avif`, and non-default Fontsource CSS behind dynamic `import()` so the main bundle stays ~105 kB gzipped.
+
+---
+
+## 3. Directory & Module Map
+
+```text
+public/fonts/
+  GoogleSansFlex-Rounded.{woff2,ttf}   # Pre-instanced fully static ROND=100, wght=500
+  Inter-Medium.ttf, Outfit-Medium.ttf, LINESeedJP-Latin.ttf, NotoSans-Medium.ttf
+  NotoSansSymbols2-Keyboard.ttf        # Subsetted keyboard symbol fallback TTFs for SVG/PDF
+  NotoSansSymbols-Keyboard.ttf
+  NotoSansMath-Keyboard.ttf
+
+src/
+├── main.tsx, App.tsx                  # Solid 2.0 mount & root wrapper
+├── model/                             # Framework-agnostic authoritative data model
+│   ├── schema.ts                      # KeyboardDocument (v1), GroupNode, KeyNode, Settings types
+│   ├── defaults.ts                    # Defaults, presets (pitch, inset, keytop, special keys), factories
+│   ├── resolve.ts                     # Ancestor inheritance chain resolution (inheritedFrom tracking)
+│   └── serialize.ts                   # JSON export/import + strict tool/schema/tree validation
+├── engine/                            # Pure TypeScript math, geometry & operations (zero UI imports)
+│   ├── decimal.ts                     # Isolated 30-digit PrecDecimal, exact cardinal degSinCos
+│   ├── transforms.ts                  # Rigid U->mm transforms, nested group matrices, exact inverses
+│   ├── geometry.ts                    # Orthogonal union -> inset -> outer/inner fillets -> keytop + OBBs
+│   ├── operations.ts                  # Pure doc ops: add, nudge, group, ungroup, reparent, mirror, dup, delete
+│   ├── collision.ts                   # Broadphase + SAT/distance mm checks, overlap polygons, Move clearance
+│   ├── hitTest.ts                     # Canvas point click & CAD L->R enclosed / R->L crossing marquee
+│   └── snapping.ts                    # M Move Mode auto-anchor picker & exact decimal grid/object snaps
+├── commands/
+│   ├── history.ts                     # Undo/redo stack (max 200) with 450ms coalescing window
+│   └── persistence.ts                 # Debounced localStorage autosave & EditorPreferences storage
+├── importers/
+│   └── kle.ts                         # Exact Decimal + JSON5 KLE importer (fixes rx/ry bug, auto-subgroups)
+├── fonts/
+│   ├── fontStacks.ts                  # Curated font catalog, CSS stacks, static TTF URLs
+│   ├── registry.ts                    # On-demand CSS font loader, opentype.js font & fallback cache
+│   ├── textOutliner.ts                # Per-character fallback vector outliner + word-wrapping (SVG & PDF)
+│   └── unicodeGlyphs.ts               # Categorized keyboard Unicode symbol catalog
+├── render/                            # Shared geometry-consuming render & export backends
+│   ├── types.ts                       # Point2D, Rect2D, ContourPath, OBB2D, ResolvedKeyGeometry
+│   ├── svgPath.ts                     # ContourPath -> SVG `M/L/A/Z` serializer
+│   ├── legendWrap.ts                  # CSS break-word wrapping, `\n` handling, vertical line layout
+│   ├── canvas2d.ts                    # Interactive Canvas 2D renderer (keys, grid, collisions, Move reticle)
+│   ├── exportCommon.ts                # Shared group-key collector, color math, legend placement
+│   ├── exportRaster.ts                # Offscreen Canvas 2D -> PNG/JPG/WebP + lazy @jsquash/avif WASM
+│   ├── exportSvg.ts                   # Exact mm SVG exporter (vector-path default + <text> toggle)
+│   └── exportPdf.ts                   # Lazy pdf-lib 1:1 tiled PDF + cubic-Bezier arcs + direct print
+├── state/
+│   ├── editorStore.ts                 # Central Solid 2.0 reactive store (doc, scene, collisions, move, camera)
+│   └── shortcuts.ts                   # Cross-platform Cmd/Ctrl hotkey dispatcher
+├── data/
+│   └── thirdPartyLicenses.ts          # Third-party runtime library & font license catalog (keep updated!)
+└── ui/
+    ├── styles/theme.css               # Tailwind v4 @import, Google Sans Flex @font-face, @theme tokens
+    ├── primitives/                    # Shared consistent UI components (avoid ad-hoc Tailwind sprawl)
+    │   ├── Button.tsx                 # Button + SplitButton
+    │   ├── Checkbox.tsx               # Supports indeterminate (mixed multi-select)
+    │   ├── ColorInput.tsx             # Hex input + native swatch
+    │   ├── DecimalInput.tsx           # Exact Decimal input, optional −/+ steppers, Mixed/Inherited states
+    │   ├── FieldWrapper.tsx           # Label + Inherited badge + Reset button + disabledReason tooltip
+    │   ├── Modal.tsx                  # Portaled dialog with Esc/backdrop close
+    │   ├── Popover.tsx                # Anchored click popover
+    │   ├── Select.tsx                 # Styled select with Mixed/Inherited states
+    │   └── UnicodeGlyphPicker.tsx     # Portaled fixed-position symbol picker (escapes overflow-auto)
+    ├── layout/
+    │   ├── AppShell.tsx               # Top global tabs (Editor / Print & Export / About) + toasts
+    │   ├── Toolbar.tsx                # Add/Group/Move/Snap/Mirror/Undo/Pitch/Keycap/Check/Step/Settings/IO
+    │   ├── CanvasViewport.tsx         # DPR RAF canvas, pan/zoom/marquee/Move, breadcrumbs, issue jumper
+    │   ├── LayerTree.tsx              # Affinity-style tree: subgroups first, lock toggle, DnD reparent
+    │   └── DetailsPane.tsx            # Persistent 3-tab bottom inspector + steppers + keytop presets
+    └── modals/
+        ├── EditorModals.tsx           # SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError
+        ├── PrintExportView.tsx        # 1:1 PDF / Direct Print & Image Export tab + live preview
+        └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
+
+tests/                                 # Vitest unit suites (42 tests)
+  collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts,
+  kle.test.ts, operations.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts
+```
+
+---
+
+## 4. Core Architectural Invariants & Subtle Details
+
+### Data Model & Serialization
+- **Envelope:** `{ tool: "ai03-kb-planner", schemaVersion: 1, name, rootGroupId, nodes }`.
+- **Normalized tree:** `nodes: Record<NodeId, GroupNode | KeyNode>` with bidirectional `parentId` + `childIds`. Root group always has `parentId: null` and complete default `geometry` & `keytop`.
+- **Full-precision decimals:** All coordinates, dimensions, angles, insets, and pitches are stored as base-10 `DecimalStr` strings produced by `PrecDecimal` (30 significant digits, `ROUND_HALF_EVEN`). Display inputs round to 4 decimals while blurred and reveal full precision on focus.
+- **Current defaults (`src/model/defaults.ts`):**
+  - Pitch: `19.05 × 19.05 mm`; Keycap inset: `0.475 mm` (X/Y linked); Outer/inner fillet: `0.5 mm` (linked).
+  - Keytop presets:
+    - `Default`: side `2.6 mm`, top `0.5 mm`, bottom `3.5136 mm`, corner radius `1.325 mm`
+    - `Cherry`: side `3 mm`, top `0.5 mm`, bottom `3.6 mm`, corner radius `1.375 mm`
+  - Legend font: `google-sans-flex`, size `3.4` (`mm`), color `#1e2430`; Keycap color: `#e2e6ec`.
+  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`.
+
+### Geometry, Transforms & Contours
+- **Coordinate system:** Y-down screen coordinates; positive rotation is **clockwise**.
+- **Rigid non-square pitch rule (`transforms.ts`):** Convert local `U` to physical `mm` **before** applying key or group rotations. Group transform: `p_parent_mm = R(angle) * (p_local_mm - rotOrigin_mm) + rotOrigin_mm + parentOrigin_mm`, where `rotationOrigin` is in the group's own local `U` (so moving `parentOrigin` carries the pivot along).
+- **Base-centered key rotation:** Key rotation always pivots around the **center of its base element** (which is also its switch/stem center).
+- **Winding & fillet classification (`geometry.ts`):** `unionAxisAlignedRects` emits clockwise Y-down orthogonal polygons where the **interior is always to the RIGHT of every edge**. Thus `cross(e_in, e_out) > 0` = convex/outer corner (`outerCornerRadius`, SVG `sweep=1`, Canvas `anticlockwise=false`) and `cross < 0` = concave/inner corner (`innerCornerRadius`, SVG `sweep=0`, Canvas `anticlockwise=true`).
+- **Stepped vs. Keytop secondary:** Unit/keycap skirt bounds ALWAYS union `base ∪ secondary` before insetting. Raised keytop bounds come from `base ∪ secondary` when `secondary.mode === "keytop"`, and from **`base` only** when `secondary.mode === "stepped"`.
+- **Cross-pitch operations (`operations.ts`):** Ungrouping or drag-reparenting across differing pitches checks `checkPitchMismatch` / `willNodeReparentChangePitch`, prompts `PitchConversionModal`, and converts U dimensions/positions at full 30-digit precision while preserving exact world `mm` stem centers and physical sizes.
+
+### Fonts, Legends & Exports
+- **Why static TTFs exist in `public/fonts/`:** Canvas 2D, `opentype.js`, and `pdf-lib` do not reliably apply CSS variable-font axes (`ROND: 100`) or decode WOFF2 directly. Pre-instancing `GoogleSansFlex-Rounded.{woff2,ttf}` (`ROND=100, wght=500`) and subsetted `NotoSans{Symbols2,Symbols,Math}-Keyboard.ttf` via `fontTools` ensures identical rounded Latin + keyboard Unicode symbols (`⏏`, `⌘`, `⌥`, `⇧`, `⌫`, `↵`, `⇥`, arrows, media icons) across Canvas 2D, outlined SVG paths, and 1:1 PDFs.
+- **Legend wrapping (`legendWrap.ts` + `textOutliner.ts`):** Never horizontally squeeze legends. Wrap using CSS `break-word` semantics + forced `\n` / `\\n` breaks across Canvas 2D, SVG `<text>`, SVG `<path>`, and 1:1 PDF.
+- **KLE Importer (`src/importers/kle.ts`):** Uses `json5` + exact `PrecDecimal` directly (intentionally replaced `@ijprest/kle-serial` due to its known `rx`/`ry` cursor-reset omission). Supports bracketless KLE raw data and auto-groups rotated `(rx, ry, r)` clusters into subgroups with `parentOrigin = (rx, ry)` and `rotationOrigin = (0, 0)`.
+- **PDF 1:1 arcs (`exportPdf.ts`):** Converts `ContourPath` circular arcs into exact cubic Beziers (`k = (4/3) * tan(Δ/4)`) scaled by `MM_TO_PT = 72 / 25.4` for sub-micron accuracy across multi-page tiled sheets.
+
+### UI & Styling Conventions
+- **Consistent Tailwind v4:** Define colors/tokens in `src/ui/styles/theme.css` (`@theme`) and compose shared primitives in `src/ui/primitives/` rather than duplicating utility classes.
+- **Portals for popups inside scrollable panes:** Any popup inside `DetailsPane` (which uses `overflow-auto`) must render via `@solidjs/web`'s `<Portal>` with `position: fixed` (see `UnicodeGlyphPicker.tsx`) so it is never clipped.
+- **Stepper buttons (`DecimalInput`):** Only enabled via `step` prop on coarse-adjusted fields (key/group positions, origins/pivots, widths/heights, rotations, opacity, legend sizes); all other numeric fields remain direct typed input.
+- **License compliance:** Whenever adding or upgrading a runtime package or bundled font, update `src/data/thirdPartyLicenses.ts` so the **About** tab stays accurate.

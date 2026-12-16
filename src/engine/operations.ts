@@ -1,0 +1,921 @@
+import {
+  D,
+  HALF,
+  maxDecimal,
+  minDecimal,
+  normalizeAngleDeg,
+  toDecimalStr,
+  TWO,
+  ZERO,
+  type PrecDecimalValue,
+} from "./decimal";
+import {
+  applyTransform,
+  composeTransforms,
+  getGroupToWorldTransform,
+  getKeyToParentGroupTransform,
+  getKeyToWorldTransform,
+  invertTransform,
+  type DecimalPoint,
+} from "./transforms";
+import {
+  createGroupNode,
+  createKeyNode,
+  createNodeId,
+} from "../model/defaults";
+import {
+  collectDescendantKeyIds,
+  isDescendantOrSelf,
+  resolveGridGeometry,
+  resolveKeyAttributes,
+} from "../model/resolve";
+import type {
+  DecimalStr,
+  GroupNode,
+  KeyboardDocument,
+  KeyNode,
+  NodeId,
+} from "../model/schema";
+
+export function cloneDocument(doc: KeyboardDocument): KeyboardDocument {
+  return structuredClone(doc);
+}
+
+export interface PitchMismatchInfo {
+  mismatch: boolean;
+  sourcePitchX: DecimalStr;
+  sourcePitchY: DecimalStr;
+  targetPitchX: DecimalStr;
+  targetPitchY: DecimalStr;
+}
+
+/**
+ * Checks whether moving items from `sourceGroupId` to `targetGroupId`
+ * crosses a keypitch boundary that requires unit conversion.
+ */
+export function checkPitchMismatch(
+  doc: KeyboardDocument,
+  sourceGroupId: NodeId,
+  targetGroupId: NodeId,
+): PitchMismatchInfo {
+  const src = resolveGridGeometry(doc, sourceGroupId).effective;
+  const tgt = resolveGridGeometry(doc, targetGroupId).effective;
+  const mismatch =
+    !D(src.pitchX).equals(D(tgt.pitchX)) || !D(src.pitchY).equals(D(tgt.pitchY));
+  return {
+    mismatch,
+    sourcePitchX: src.pitchX,
+    sourcePitchY: src.pitchY,
+    targetPitchX: tgt.pitchX,
+    targetPitchY: tgt.pitchY,
+  };
+}
+
+/**
+ * Checks whether moving a node (key or subgroup) into `targetGroupId` will
+ * trigger a pitch conversion on any affected keys.
+ */
+export function willNodeReparentChangePitch(
+  doc: KeyboardDocument,
+  nodeId: NodeId,
+  targetGroupId: NodeId,
+): PitchMismatchInfo {
+  const node = doc.nodes[nodeId];
+  if (!node || node.parentId === null) {
+    const tgt = resolveGridGeometry(doc, targetGroupId).effective;
+    return {
+      mismatch: false,
+      sourcePitchX: tgt.pitchX,
+      sourcePitchY: tgt.pitchY,
+      targetPitchX: tgt.pitchX,
+      targetPitchY: tgt.pitchY,
+    };
+  }
+  if (node.type === "key") {
+    return checkPitchMismatch(doc, node.parentId, targetGroupId);
+  }
+  // If a subgroup explicitly overrides both pitchX and pitchY, its children keep their pitch.
+  // Otherwise, check if effective pitch changes when moved under targetGroupId.
+  const srcGeom = resolveGridGeometry(doc, node.id).effective;
+  const tgtGeom = resolveGridGeometry(doc, targetGroupId).effective;
+  const newPitchX = node.geometry?.pitchX ?? tgtGeom.pitchX;
+  const newPitchY = node.geometry?.pitchY ?? tgtGeom.pitchY;
+  const mismatch =
+    !D(srcGeom.pitchX).equals(D(newPitchX)) || !D(srcGeom.pitchY).equals(D(newPitchY));
+  return {
+    mismatch,
+    sourcePitchX: srcGeom.pitchX,
+    sourcePitchY: srcGeom.pitchY,
+    targetPitchX: newPitchX,
+    targetPitchY: newPitchY,
+  };
+}
+
+export function addKeyToGroup(
+  doc: KeyboardDocument,
+  groupId: NodeId,
+  overrides: Partial<Omit<KeyNode, "type" | "parentId">> = {},
+): { doc: KeyboardDocument; keyId: NodeId } {
+  const next = cloneDocument(doc);
+  const group = next.nodes[groupId];
+  if (!group || group.type !== "group") {
+    throw new Error(`Target group ${groupId} not found`);
+  }
+  const key = createKeyNode(groupId, overrides);
+  next.nodes[key.id] = key;
+  group.childIds.push(key.id);
+  return { doc: next, keyId: key.id };
+}
+
+export function addGroupToGroup(
+  doc: KeyboardDocument,
+  parentGroupId: NodeId,
+  name = "New Group",
+  overrides: Partial<Omit<GroupNode, "type" | "parentId" | "name">> = {},
+): { doc: KeyboardDocument; groupId: NodeId } {
+  const next = cloneDocument(doc);
+  const parent = next.nodes[parentGroupId];
+  if (!parent || parent.type !== "group") {
+    throw new Error(`Target parent group ${parentGroupId} not found`);
+  }
+  const grp = createGroupNode(parentGroupId, name, overrides);
+  next.nodes[grp.id] = grp;
+  parent.childIds.push(grp.id);
+  return { doc: next, groupId: grp.id };
+}
+
+/**
+ * Nudges selected keys/groups in their respective parent group's local U coordinates.
+ * Effectively locked nodes are skipped unless `ignoreLocks` is true.
+ */
+export function nudgeNodes(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  deltaXU: DecimalStr,
+  deltaYU: DecimalStr,
+  options: { ignoreLocks?: boolean } = {},
+): KeyboardDocument {
+  const dx = D(deltaXU);
+  const dy = D(deltaYU);
+  if (dx.isZero() && dy.isZero()) return doc;
+
+  const next = cloneDocument(doc);
+  for (const id of nodeIds) {
+    const node = next.nodes[id];
+    if (!node) continue;
+    if (!options.ignoreLocks && isNodeEffectivelyLocked(next, id)) continue;
+
+    if (node.type === "key") {
+      node.x = toDecimalStr(D(node.x).plus(dx));
+      node.y = toDecimalStr(D(node.y).plus(dy));
+    } else if (node.parentId !== null) {
+      node.parentOriginX = toDecimalStr(D(node.parentOriginX).plus(dx));
+      node.parentOriginY = toDecimalStr(D(node.parentOriginY).plus(dy));
+    }
+  }
+  return next;
+}
+
+export function isNodeEffectivelyLocked(doc: KeyboardDocument, nodeId: NodeId): boolean {
+  let currId: NodeId | null = nodeId;
+  while (currId !== null) {
+    const node: GroupNode | KeyNode | undefined = doc.nodes[currId];
+    if (!node) break;
+    if (node.locked) return true;
+    currId = node.parentId;
+  }
+  return false;
+}
+
+/**
+ * Computes exact bounding box of a key's unit bounds in its parent group's local U.
+ */
+function getKeyUnitBoundsInParentU(
+  doc: KeyboardDocument,
+  key: KeyNode,
+): { minX: PrecDecimalValue; minY: PrecDecimalValue; maxX: PrecDecimalValue; maxY: PrecDecimalValue } {
+  const geom = resolveGridGeometry(doc, key.id).effective;
+  const px = D(geom.pitchX);
+  const py = D(geom.pitchY);
+
+  const rot = normalizeAngleDeg(D(key.rotation));
+  if (rot.isZero()) {
+    let minX = D(key.x);
+    let minY = D(key.y);
+    let maxX = minX.plus(D(key.width));
+    let maxY = minY.plus(D(key.height));
+    if (key.secondary) {
+      const sx0 = D(key.x).plus(D(key.secondary.offsetX));
+      const sy0 = D(key.y).plus(D(key.secondary.offsetY));
+      minX = minDecimal(minX, sx0);
+      minY = minDecimal(minY, sy0);
+      maxX = maxDecimal(maxX, sx0.plus(D(key.secondary.width)));
+      maxY = maxDecimal(maxY, sy0.plus(D(key.secondary.height)));
+    }
+    return { minX, minY, maxX, maxY };
+  }
+
+  const keyToParent = getKeyToParentGroupTransform(doc, key.id);
+  const wMm = D(key.width).times(px);
+  const hMm = D(key.height).times(py);
+  const localCorners: DecimalPoint[] = [
+    { x: ZERO, y: ZERO },
+    { x: wMm, y: ZERO },
+    { x: wMm, y: hMm },
+    { x: ZERO, y: hMm },
+  ];
+  if (key.secondary) {
+    const sx0 = D(key.secondary.offsetX).times(px);
+    const sy0 = D(key.secondary.offsetY).times(py);
+    const sx1 = sx0.plus(D(key.secondary.width).times(px));
+    const sy1 = sy0.plus(D(key.secondary.height).times(py));
+    localCorners.push(
+      { x: sx0, y: sy0 },
+      { x: sx1, y: sy0 },
+      { x: sx1, y: sy1 },
+      { x: sx0, y: sy1 },
+    );
+  }
+
+  let minX: PrecDecimalValue | null = null;
+  let minY: PrecDecimalValue | null = null;
+  let maxX: PrecDecimalValue | null = null;
+  let maxY: PrecDecimalValue | null = null;
+
+  for (const pt of localCorners) {
+    const pParent = applyTransform(keyToParent, pt);
+    const ux = pParent.x.div(px);
+    const uy = pParent.y.div(py);
+    minX = minX === null ? ux : minDecimal(minX, ux);
+    minY = minY === null ? uy : minDecimal(minY, uy);
+    maxX = maxX === null ? ux : maxDecimal(maxX, ux);
+    maxY = maxY === null ? uy : maxDecimal(maxY, uy);
+  }
+
+  return { minX: minX!, minY: minY!, maxX: maxX!, maxY: maxY! };
+}
+
+/**
+ * Computes exact bounding box of a set of sibling nodes (keys or subgroups) in `parentGroupId`'s local U.
+ */
+function getSelectionBoundsInGroupU(
+  doc: KeyboardDocument,
+  parentGroupId: NodeId,
+  nodeIds: readonly NodeId[],
+): { minX: PrecDecimalValue; minY: PrecDecimalValue; maxX: PrecDecimalValue; maxY: PrecDecimalValue } | null {
+  const parentGeom = resolveGridGeometry(doc, parentGroupId).effective;
+  const ppx = D(parentGeom.pitchX);
+  const ppy = D(parentGeom.pitchY);
+  const worldToParent = invertTransform(getGroupToWorldTransform(doc, parentGroupId));
+
+  let minX: PrecDecimalValue | null = null;
+  let minY: PrecDecimalValue | null = null;
+  let maxX: PrecDecimalValue | null = null;
+  let maxY: PrecDecimalValue | null = null;
+
+  const include = (x: PrecDecimalValue, y: PrecDecimalValue) => {
+    minX = minX === null ? x : minDecimal(minX, x);
+    minY = minY === null ? y : minDecimal(minY, y);
+    maxX = maxX === null ? x : maxDecimal(maxX, x);
+    maxY = maxY === null ? y : maxDecimal(maxY, y);
+  };
+
+  for (const id of nodeIds) {
+    const node = doc.nodes[id];
+    if (!node) continue;
+    if (node.type === "key" && node.parentId === parentGroupId) {
+      const b = getKeyUnitBoundsInParentU(doc, node);
+      include(b.minX, b.minY);
+      include(b.maxX, b.maxY);
+    } else if (node.type === "group") {
+      const descKeys = collectDescendantKeyIds(doc, node.id);
+      if (descKeys.length === 0) {
+        include(D(node.parentOriginX), D(node.parentOriginY));
+      } else {
+        for (const kid of descKeys) {
+          const k = doc.nodes[kid] as KeyNode;
+          const kGeom = resolveGridGeometry(doc, kid).effective;
+          const kpx = D(kGeom.pitchX);
+          const kpy = D(kGeom.pitchY);
+          const kToWorld = getKeyToWorldTransform(doc, kid);
+          const kToParent = composeTransforms(worldToParent, kToWorld);
+
+          const wMm = D(k.width).times(kpx);
+          const hMm = D(k.height).times(kpy);
+          const corners: DecimalPoint[] = [
+            { x: ZERO, y: ZERO },
+            { x: wMm, y: ZERO },
+            { x: wMm, y: hMm },
+            { x: ZERO, y: hMm },
+          ];
+          if (k.secondary) {
+            const sx0 = D(k.secondary.offsetX).times(kpx);
+            const sy0 = D(k.secondary.offsetY).times(kpy);
+            const sx1 = sx0.plus(D(k.secondary.width).times(kpx));
+            const sy1 = sy0.plus(D(k.secondary.height).times(kpy));
+            corners.push(
+              { x: sx0, y: sy0 },
+              { x: sx1, y: sy0 },
+              { x: sx1, y: sy1 },
+              { x: sx0, y: sy1 },
+            );
+          }
+          for (const c of corners) {
+            const p = applyTransform(kToParent, c);
+            include(p.x.div(ppx), p.y.div(ppy));
+          }
+        }
+      }
+    }
+  }
+
+  if (minX === null || minY === null || maxX === null || maxY === null) return null;
+  return { minX, minY, maxX, maxY };
+}
+
+/**
+ * Groups selected direct children of `parentGroupId` into a new subgroup.
+ * Sets both `parentOrigin` and `rotationOrigin` to the top-left of the selection
+ * (`rotationOrigin = (0, 0)` local) and translates children so nothing moves visually.
+ */
+export function groupNodes(
+  doc: KeyboardDocument,
+  parentGroupId: NodeId,
+  childIds: readonly NodeId[],
+  groupName = "Group",
+): { doc: KeyboardDocument; groupId: NodeId } {
+  const parent = doc.nodes[parentGroupId];
+  if (!parent || parent.type !== "group") {
+    throw new Error(`Parent group ${parentGroupId} not found`);
+  }
+
+  const validIds = childIds.filter((id) => {
+    const n = doc.nodes[id];
+    return n !== undefined && n.parentId === parentGroupId;
+  });
+  if (validIds.length === 0) {
+    throw new Error("No valid child nodes to group");
+  }
+
+  const bounds = getSelectionBoundsInGroupU(doc, parentGroupId, validIds);
+  const originX = bounds ? bounds.minX : ZERO;
+  const originY = bounds ? bounds.minY : ZERO;
+
+  const next = cloneDocument(doc);
+  const nextParent = next.nodes[parentGroupId] as GroupNode;
+
+  const idSet = new Set(validIds);
+  const orderedIds = nextParent.childIds.filter((id) => idSet.has(id));
+  const insertIndex = nextParent.childIds.findIndex((id) => idSet.has(id));
+
+  const newGroup = createGroupNode(parentGroupId, groupName, {
+    parentOriginX: toDecimalStr(originX),
+    parentOriginY: toDecimalStr(originY),
+    rotationOriginX: "0",
+    rotationOriginY: "0",
+    rotationAngle: "0",
+    childIds: [...orderedIds],
+  });
+
+  next.nodes[newGroup.id] = newGroup;
+
+  for (const cid of orderedIds) {
+    const child = next.nodes[cid];
+    if (!child) continue;
+    child.parentId = newGroup.id;
+    if (child.type === "key") {
+      child.x = toDecimalStr(D(child.x).minus(originX));
+      child.y = toDecimalStr(D(child.y).minus(originY));
+    } else {
+      child.parentOriginX = toDecimalStr(D(child.parentOriginX).minus(originX));
+      child.parentOriginY = toDecimalStr(D(child.parentOriginY).minus(originY));
+    }
+  }
+
+  const remaining = nextParent.childIds.filter((id) => !idSet.has(id));
+  remaining.splice(Math.max(0, insertIndex), 0, newGroup.id);
+  nextParent.childIds = remaining;
+
+  return { doc: next, groupId: newGroup.id };
+}
+
+/**
+ * Reparents a single key into `targetGroupId`, preserving its exact world stem center,
+ * world rotation, and physical mm dimensions (converting U values at full Decimal precision
+ * when crossing groups with differing keypitches).
+ */
+export function reparentKeyToGroup(
+  doc: KeyboardDocument,
+  keyId: NodeId,
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): KeyboardDocument {
+  const key = doc.nodes[keyId];
+  const target = doc.nodes[targetGroupId];
+  if (!key || key.type !== "key") throw new Error(`Key ${keyId} not found`);
+  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
+  if (key.parentId === targetGroupId) return doc;
+
+  const srcGeom = resolveGridGeometry(doc, key.parentId).effective;
+  const tgtGeom = resolveGridGeometry(doc, targetGroupId).effective;
+  const spx = D(srcGeom.pitchX);
+  const spy = D(srcGeom.pitchY);
+  const tpx = D(tgtGeom.pitchX);
+  const tpy = D(tgtGeom.pitchY);
+  const samePitch = spx.equals(tpx) && spy.equals(tpy);
+
+  const keyToWorld = getKeyToWorldTransform(doc, keyId);
+  const targetToWorld = getGroupToWorldTransform(doc, targetGroupId);
+  const worldToTarget = invertTransform(targetToWorld);
+
+  // Transform base center (switch/stem center) into target group's local mm
+  const localCenterMm: DecimalPoint = {
+    x: D(key.width).times(spx).times(HALF),
+    y: D(key.height).times(spy).times(HALF),
+  };
+  const worldCenterMm = applyTransform(keyToWorld, localCenterMm);
+  const targetCenterMm = applyTransform(worldToTarget, worldCenterMm);
+
+  const newWidth = samePitch ? D(key.width) : D(key.width).times(spx).div(tpx);
+  const newHeight = samePitch ? D(key.height) : D(key.height).times(spy).div(tpy);
+  const newCenterXU = targetCenterMm.x.div(tpx);
+  const newCenterYU = targetCenterMm.y.div(tpy);
+  const newX = newCenterXU.minus(newWidth.times(HALF));
+  const newY = newCenterYU.minus(newHeight.times(HALF));
+  const newRotation = normalizeAngleDeg(keyToWorld.angleDeg.minus(targetToWorld.angleDeg));
+
+  const next = cloneDocument(doc);
+  const oldParent = next.nodes[key.parentId] as GroupNode;
+  oldParent.childIds = oldParent.childIds.filter((id) => id !== keyId);
+
+  const nextTarget = next.nodes[targetGroupId] as GroupNode;
+  if (insertIndex !== undefined && insertIndex >= 0 && insertIndex <= nextTarget.childIds.length) {
+    nextTarget.childIds.splice(insertIndex, 0, keyId);
+  } else {
+    nextTarget.childIds.push(keyId);
+  }
+
+  const nextKey = next.nodes[keyId] as KeyNode;
+  nextKey.parentId = targetGroupId;
+  nextKey.x = toDecimalStr(newX);
+  nextKey.y = toDecimalStr(newY);
+  nextKey.width = toDecimalStr(newWidth);
+  nextKey.height = toDecimalStr(newHeight);
+  nextKey.rotation = toDecimalStr(newRotation);
+
+  if (nextKey.secondary && !samePitch) {
+    nextKey.secondary = {
+      ...nextKey.secondary,
+      width: toDecimalStr(D(nextKey.secondary.width).times(spx).div(tpx)),
+      height: toDecimalStr(D(nextKey.secondary.height).times(spy).div(tpy)),
+      offsetX: toDecimalStr(D(nextKey.secondary.offsetX).times(spx).div(tpx)),
+      offsetY: toDecimalStr(D(nextKey.secondary.offsetY).times(spy).div(tpy)),
+    };
+  }
+
+  return next;
+}
+
+/**
+ * Scales all direct keys (and non-pitch-overriding subgroups) inside `groupId`
+ * when `groupId`'s inherited pitch changes from `(oldPx, oldPy)` to `(newPx, newPy)`.
+ */
+function scaleSubtreeForInheritedPitchChange(
+  doc: KeyboardDocument,
+  groupId: NodeId,
+  oldPx: PrecDecimalValue,
+  oldPy: PrecDecimalValue,
+  newPx: PrecDecimalValue,
+  newPy: PrecDecimalValue,
+): void {
+  const grp = doc.nodes[groupId] as GroupNode;
+  const rx = oldPx.div(newPx);
+  const ry = oldPy.div(newPy);
+
+  grp.rotationOriginX = toDecimalStr(D(grp.rotationOriginX).times(rx));
+  grp.rotationOriginY = toDecimalStr(D(grp.rotationOriginY).times(ry));
+
+  for (const cid of grp.childIds) {
+    const child = doc.nodes[cid];
+    if (!child) continue;
+    if (child.type === "key") {
+      child.x = toDecimalStr(D(child.x).times(rx));
+      child.y = toDecimalStr(D(child.y).times(ry));
+      child.width = toDecimalStr(D(child.width).times(rx));
+      child.height = toDecimalStr(D(child.height).times(ry));
+      if (child.secondary) {
+        child.secondary = {
+          ...child.secondary,
+          width: toDecimalStr(D(child.secondary.width).times(rx)),
+          height: toDecimalStr(D(child.secondary.height).times(ry)),
+          offsetX: toDecimalStr(D(child.secondary.offsetX).times(rx)),
+          offsetY: toDecimalStr(D(child.secondary.offsetY).times(ry)),
+        };
+      }
+    } else {
+      // Child subgroup's parentOrigin lives in grp's U, so scale parentOrigin
+      child.parentOriginX = toDecimalStr(D(child.parentOriginX).times(rx));
+      child.parentOriginY = toDecimalStr(D(child.parentOriginY).times(ry));
+      // Only recurse into child subgroup if it inherits pitchX or pitchY
+      const childNewPx = child.geometry?.pitchX ? D(child.geometry.pitchX) : newPx;
+      const childNewPy = child.geometry?.pitchY ? D(child.geometry.pitchY) : newPy;
+      const childOldPx = child.geometry?.pitchX ? D(child.geometry.pitchX) : oldPx;
+      const childOldPy = child.geometry?.pitchY ? D(child.geometry.pitchY) : oldPy;
+      if (!childOldPx.equals(childNewPx) || !childOldPy.equals(childNewPy)) {
+        scaleSubtreeForInheritedPitchChange(
+          doc,
+          child.id,
+          childOldPx,
+          childOldPy,
+          childNewPx,
+          childNewPy,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Reparents a non-root subgroup into `targetGroupId`, preserving the exact world
+ * position and rotation of the subgroup and all of its descendants.
+ */
+export function reparentGroupToGroup(
+  doc: KeyboardDocument,
+  groupId: NodeId,
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): KeyboardDocument {
+  const grp = doc.nodes[groupId];
+  const target = doc.nodes[targetGroupId];
+  if (!grp || grp.type !== "group") throw new Error(`Group ${groupId} not found`);
+  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
+  if (grp.parentId === null) throw new Error("Cannot reparent root group");
+  if (grp.parentId === targetGroupId) return doc;
+  if (isDescendantOrSelf(doc, targetGroupId, groupId)) {
+    throw new Error("Cannot reparent a group into itself or one of its descendants");
+  }
+
+  const groupToWorld = getGroupToWorldTransform(doc, groupId);
+  const targetToWorld = getGroupToWorldTransform(doc, targetGroupId);
+  const newLocalToParent = composeTransforms(invertTransform(targetToWorld), groupToWorld);
+
+  const oldGroupGeom = resolveGridGeometry(doc, groupId).effective;
+  const oldGpx = D(oldGroupGeom.pitchX);
+  const oldGpy = D(oldGroupGeom.pitchY);
+
+  const targetGeom = resolveGridGeometry(doc, targetGroupId).effective;
+  const tpx = D(targetGeom.pitchX);
+  const tpy = D(targetGeom.pitchY);
+
+  const newGpx = grp.geometry?.pitchX ? D(grp.geometry.pitchX) : tpx;
+  const newGpy = grp.geometry?.pitchY ? D(grp.geometry.pitchY) : tpy;
+
+  // Rotation origin in physical mm stays at the exact same physical location
+  const rotOriginMm: DecimalPoint = {
+    x: D(grp.rotationOriginX).times(oldGpx),
+    y: D(grp.rotationOriginY).times(oldGpy),
+  };
+  const transformedRotOrigin = applyTransform(newLocalToParent, rotOriginMm);
+  const parentOriginMm: DecimalPoint = {
+    x: transformedRotOrigin.x.minus(rotOriginMm.x),
+    y: transformedRotOrigin.y.minus(rotOriginMm.y),
+  };
+
+  const next = cloneDocument(doc);
+  const oldParent = next.nodes[grp.parentId] as GroupNode;
+  oldParent.childIds = oldParent.childIds.filter((id) => id !== groupId);
+
+  const nextTarget = next.nodes[targetGroupId] as GroupNode;
+  if (insertIndex !== undefined && insertIndex >= 0 && insertIndex <= nextTarget.childIds.length) {
+    nextTarget.childIds.splice(insertIndex, 0, groupId);
+  } else {
+    nextTarget.childIds.push(groupId);
+  }
+
+  const nextGrp = next.nodes[groupId] as GroupNode;
+  nextGrp.parentId = targetGroupId;
+  nextGrp.parentOriginX = toDecimalStr(parentOriginMm.x.div(tpx));
+  nextGrp.parentOriginY = toDecimalStr(parentOriginMm.y.div(tpy));
+  nextGrp.rotationAngle = toDecimalStr(newLocalToParent.angleDeg);
+
+  // If the subgroup inherited pitch from its old parent and target has a different pitch,
+  // convert descendant U coordinates so physical mm positions & sizes stay invariant.
+  if (!oldGpx.equals(newGpx) || !oldGpy.equals(newGpy)) {
+    scaleSubtreeForInheritedPitchChange(next, groupId, oldGpx, oldGpy, newGpx, newGpy);
+  }
+
+  return next;
+}
+
+/**
+ * Reparents any node (key or group) into `targetGroupId`.
+ */
+export function reparentNodeToGroup(
+  doc: KeyboardDocument,
+  nodeId: NodeId,
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): KeyboardDocument {
+  const node = doc.nodes[nodeId];
+  if (!node) throw new Error(`Node ${nodeId} not found`);
+  if (node.type === "key") {
+    return reparentKeyToGroup(doc, nodeId, targetGroupId, insertIndex);
+  }
+  return reparentGroupToGroup(doc, nodeId, targetGroupId, insertIndex);
+}
+
+/**
+ * Ungroups `groupId` into its parent group, translating all children seamlessly
+ * into the parent coordinate frame (and converting U dimensions if pitches differ).
+ */
+export function ungroupGroup(
+  doc: KeyboardDocument,
+  groupId: NodeId,
+): { doc: KeyboardDocument; promotedChildIds: NodeId[] } {
+  const grp = doc.nodes[groupId];
+  if (!grp || grp.type !== "group") throw new Error(`Group ${groupId} not found`);
+  if (grp.parentId === null) throw new Error("Cannot ungroup root group");
+
+  const parentId = grp.parentId;
+  const parent = doc.nodes[parentId] as GroupNode;
+  const insertBase = parent.childIds.indexOf(groupId);
+  const children = [...grp.childIds];
+
+  let curr = doc;
+  let offset = 0;
+  for (const cid of children) {
+    curr = reparentNodeToGroup(curr, cid, parentId, insertBase + offset);
+    offset += 1;
+  }
+
+  const finalDoc = cloneDocument(curr);
+  const finalParent = finalDoc.nodes[parentId] as GroupNode;
+  finalParent.childIds = finalParent.childIds.filter((id) => id !== groupId);
+  delete finalDoc.nodes[groupId];
+
+  return { doc: finalDoc, promotedChildIds: children };
+}
+
+/**
+ * Deletes the given nodes (and any descendant subtrees of deleted groups).
+ * Never deletes the root group. Returns any non-root parent groups that became empty.
+ */
+export function deleteNodes(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+): { doc: KeyboardDocument; emptiedGroupIds: NodeId[] } {
+  const next = cloneDocument(doc);
+  const toDelete = new Set<NodeId>();
+
+  const markSubtree = (id: NodeId) => {
+    if (id === next.rootGroupId || toDelete.has(id)) return;
+    const n = next.nodes[id];
+    if (!n) return;
+    toDelete.add(id);
+    if (n.type === "group") {
+      for (const cid of n.childIds) {
+        markSubtree(cid);
+      }
+    }
+  };
+
+  for (const id of nodeIds) {
+    markSubtree(id);
+  }
+
+  const affectedParents = new Set<NodeId>();
+  for (const id of toDelete) {
+    const n = next.nodes[id];
+    if (n && n.parentId !== null && !toDelete.has(n.parentId)) {
+      affectedParents.add(n.parentId);
+    }
+  }
+
+  for (const pid of affectedParents) {
+    const parent = next.nodes[pid];
+    if (parent && parent.type === "group") {
+      parent.childIds = parent.childIds.filter((cid) => !toDelete.has(cid));
+    }
+  }
+
+  for (const id of toDelete) {
+    delete next.nodes[id];
+  }
+
+  const emptiedGroupIds: NodeId[] = [];
+  for (const pid of affectedParents) {
+    const parent = next.nodes[pid];
+    if (
+      parent &&
+      parent.type === "group" &&
+      parent.parentId !== null &&
+      collectDescendantKeyIds(next, pid).length === 0
+    ) {
+      emptiedGroupIds.push(pid);
+    }
+  }
+
+  return { doc: next, emptiedGroupIds };
+}
+
+/**
+ * Deep-duplicates selected nodes (including nested subgroup subtrees) in place
+ * or shifted by `(offsetXU, offsetYU)`.
+ */
+export function duplicateNodes(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  offsetXU: DecimalStr = "0",
+  offsetYU: DecimalStr = "0",
+): { doc: KeyboardDocument; duplicatedIds: NodeId[] } {
+  const next = cloneDocument(doc);
+  const dx = D(offsetXU);
+  const dy = D(offsetYU);
+  const duplicatedIds: NodeId[] = [];
+
+  // Filter out nodes whose ancestor is also in nodeIds to avoid double-cloning
+  const idSet = new Set(nodeIds);
+  const topLevelIds = nodeIds.filter((id) => {
+    const n = doc.nodes[id];
+    if (!n || n.parentId === null) return false;
+    let p: NodeId | null = n.parentId;
+    while (p !== null) {
+      if (idSet.has(p)) return false;
+      p = doc.nodes[p]?.parentId ?? null;
+    }
+    return true;
+  });
+
+  const cloneSubtree = (
+    origId: NodeId,
+    newParentId: NodeId,
+    applyOffset: boolean,
+  ): NodeId => {
+    const orig = doc.nodes[origId]!;
+    if (orig.type === "key") {
+      const copy = structuredClone(orig);
+      copy.id = createNodeId("key");
+      copy.parentId = newParentId;
+      if (applyOffset) {
+        copy.x = toDecimalStr(D(copy.x).plus(dx));
+        copy.y = toDecimalStr(D(copy.y).plus(dy));
+      }
+      next.nodes[copy.id] = copy;
+      return copy.id;
+    }
+    const copy = structuredClone(orig);
+    copy.id = createNodeId("grp");
+    copy.parentId = newParentId;
+    if (applyOffset) {
+      copy.name = `${copy.name} Copy`;
+      copy.parentOriginX = toDecimalStr(D(copy.parentOriginX).plus(dx));
+      copy.parentOriginY = toDecimalStr(D(copy.parentOriginY).plus(dy));
+    }
+    copy.childIds = [];
+    next.nodes[copy.id] = copy;
+    for (const cid of orig.childIds) {
+      const clonedChildId = cloneSubtree(cid, copy.id, false);
+      copy.childIds.push(clonedChildId);
+    }
+    return copy.id;
+  };
+
+  for (const id of topLevelIds) {
+    const orig = doc.nodes[id];
+    if (!orig || orig.parentId === null) continue;
+    const newId = cloneSubtree(id, orig.parentId, true);
+    const parent = next.nodes[orig.parentId] as GroupNode;
+    parent.childIds.push(newId);
+    duplicatedIds.push(newId);
+  }
+
+  return { doc: next, duplicatedIds };
+}
+
+/**
+ * Mirrors selected sibling keys and/or subgroups horizontally or vertically
+ * across the center of their combined bounding box in `activeGroupId`.
+ */
+export function mirrorNodes(
+  doc: KeyboardDocument,
+  activeGroupId: NodeId,
+  nodeIds: readonly NodeId[],
+  axis: "horizontal" | "vertical",
+): KeyboardDocument {
+  const validIds = nodeIds.filter((id) => {
+    const n = doc.nodes[id];
+    return n !== undefined && n.parentId === activeGroupId && !isNodeEffectivelyLocked(doc, id);
+  });
+  if (validIds.length === 0) return doc;
+
+  const bounds = getSelectionBoundsInGroupU(doc, activeGroupId, validIds);
+  if (!bounds) return doc;
+
+  const activeGeom = resolveGridGeometry(doc, activeGroupId).effective;
+  const apx = D(activeGeom.pitchX);
+  const apy = D(activeGeom.pitchY);
+  const mirrorXMm = bounds.minX.plus(bounds.maxX).times(HALF).times(apx);
+  const mirrorYMm = bounds.minY.plus(bounds.maxY).times(HALF).times(apy);
+
+  const next = cloneDocument(doc);
+
+  const mirrorKeyInGroup = (
+    key: KeyNode,
+    groupPx: PrecDecimalValue,
+    groupPy: PrecDecimalValue,
+    lineMm: PrecDecimalValue,
+  ) => {
+    key.rotation = toDecimalStr(normalizeAngleDeg(D(key.rotation).neg()));
+    if (axis === "horizontal") {
+      const cxMm = D(key.x).plus(D(key.width).times(HALF)).times(groupPx);
+      const newCxMm = TWO.times(lineMm).minus(cxMm);
+      key.x = toDecimalStr(newCxMm.div(groupPx).minus(D(key.width).times(HALF)));
+      if (key.secondary) {
+        key.secondary = {
+          ...key.secondary,
+          offsetX: toDecimalStr(
+            D(key.width).minus(D(key.secondary.width)).minus(D(key.secondary.offsetX)),
+          ),
+        };
+      }
+    } else {
+      const cyMm = D(key.y).plus(D(key.height).times(HALF)).times(groupPy);
+      const newCyMm = TWO.times(lineMm).minus(cyMm);
+      key.y = toDecimalStr(newCyMm.div(groupPy).minus(D(key.height).times(HALF)));
+      if (key.secondary) {
+        key.secondary = {
+          ...key.secondary,
+          offsetY: toDecimalStr(
+            D(key.height).minus(D(key.secondary.height)).minus(D(key.secondary.offsetY)),
+          ),
+        };
+      }
+    }
+  };
+
+  const mirrorGroupInParent = (
+    grp: GroupNode,
+    parentPx: PrecDecimalValue,
+    parentPy: PrecDecimalValue,
+    lineMm: PrecDecimalValue,
+  ) => {
+    const grpGeom = resolveGridGeometry(next, grp.id).effective;
+    const gpx = D(grpGeom.pitchX);
+    const gpy = D(grpGeom.pitchY);
+
+    grp.rotationAngle = toDecimalStr(normalizeAngleDeg(D(grp.rotationAngle).neg()));
+
+    if (axis === "horizontal") {
+      const rxMm = D(grp.rotationOriginX).times(gpx);
+      const oxMm = D(grp.parentOriginX).times(parentPx);
+      // Mirror pivot world X: new_rx + new_ox = 2*lineMm - (rx + ox) with new_rx = rx
+      const newOxMm = TWO.times(lineMm).minus(TWO.times(rxMm)).minus(oxMm);
+      grp.parentOriginX = toDecimalStr(newOxMm.div(parentPx));
+      // Mirror every direct child inside grp around grp's local x = rxMm
+      for (const cid of grp.childIds) {
+        const child = next.nodes[cid];
+        if (!child) continue;
+        if (child.type === "key") {
+          mirrorKeyInGroup(child, gpx, gpy, rxMm);
+        } else {
+          mirrorGroupInParent(child, gpx, gpy, rxMm);
+        }
+      }
+    } else {
+      const ryMm = D(grp.rotationOriginY).times(gpy);
+      const oyMm = D(grp.parentOriginY).times(parentPy);
+      const newOyMm = TWO.times(lineMm).minus(TWO.times(ryMm)).minus(oyMm);
+      grp.parentOriginY = toDecimalStr(newOyMm.div(parentPy));
+      for (const cid of grp.childIds) {
+        const child = next.nodes[cid];
+        if (!child) continue;
+        if (child.type === "key") {
+          mirrorKeyInGroup(child, gpx, gpy, ryMm);
+        } else {
+          mirrorGroupInParent(child, gpx, gpy, ryMm);
+        }
+      }
+    }
+  };
+
+  for (const id of validIds) {
+    const node = next.nodes[id];
+    if (!node) continue;
+    const lineMm = axis === "horizontal" ? mirrorXMm : mirrorYMm;
+    if (node.type === "key") {
+      mirrorKeyInGroup(node, apx, apy, lineMm);
+    } else {
+      mirrorGroupInParent(node, apx, apy, lineMm);
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Helper used by callers to check whether a key is ignored for manufacturing
+ * (including via any ancestor group).
+ */
+export function isKeyIgnoredForManufacturing(doc: KeyboardDocument, keyId: NodeId): boolean {
+  return resolveKeyAttributes(doc, keyId).effectiveIgnoreForManufacturing;
+}
