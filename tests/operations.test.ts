@@ -15,6 +15,8 @@ import {
 } from "../src/engine/operations";
 import { getKeyStemWorldMm, getKeyToWorldTransform } from "../src/engine/transforms";
 import { createEmptyDocument, createSpecialKeyNode } from "../src/model/defaults";
+import { resolveKeyAttributes } from "../src/model/resolve";
+import { deserializeDocument, serializeDocument } from "../src/model/serialize";
 import type { GroupNode, KeyNode } from "../src/model/schema";
 
 describe("document operations", () => {
@@ -232,5 +234,240 @@ describe("document operations", () => {
 
     // No-op when only locked nodes / root group are selected returns original doc reference
     expect(rotateNodes(doc, [kLocked.keyId, grpLocked.groupId, doc.rootGroupId], "15")).toBe(doc);
+  });
+
+  it("persists group cosmetic and manufacturing overrides onto ungrouped keys and subgroups without overwriting child overrides", () => {
+    let doc = createEmptyDocument();
+
+    // Parent group has red keycaps and distinct cosmetic & manufacturing defaults
+    const parentRes = addGroupToGroup(doc, doc.rootGroupId, "Parent", {
+      keycapColor: "#ff0000",
+      legendFont: "inter",
+      defaultLegendStyle: { fontSize: "3.0", color: "#111111" },
+      keytop: {
+        sideInset: "2.0",
+        topInset: "0.4",
+        bottomInset: "3.0",
+        cornerRadius: "1.0",
+        shading: "flat",
+      },
+      opacity: "0.8",
+      switchType: "Cherry MX",
+      ignoreForManufacturing: false,
+    });
+    doc = parentRes.doc;
+
+    // Child group overrides all cosmetic & manufacturing settings (blue keycaps, Choc V1, ignored for mfg, etc.)
+    const childRes = addGroupToGroup(doc, parentRes.groupId, "Child", {
+      keycapColor: "#0000ff",
+      legendFont: "outfit",
+      defaultLegendStyle: { fontSize: "4.2", color: "#ffffff" },
+      positionLegendStyles: {
+        "top-left": { fontSize: "5.0", color: "#ffaa00" },
+        "bottom-right": { color: "#00ffff" },
+      },
+      keytop: {
+        sideInset: "3.0",
+        bottomInset: "3.6",
+        shading: "spherical",
+      },
+      opacity: "0.5",
+      switchType: "Kailh Choc V1 (CPG13500)",
+      ignoreForManufacturing: true,
+    });
+    doc = childRes.doc;
+
+    // Key 1: no cosmetic or manufacturing overrides of its own (inherits everything from Child)
+    const kPlainRes = addKeyToGroup(doc, childRes.groupId, {
+      x: "0",
+      y: "0",
+      legends: { "top-left": { text: "A" }, "center-center": { text: "B" } },
+    });
+    doc = kPlainRes.doc;
+
+    // Key 2: defines partial cosmetic & manufacturing overrides of its own
+    const kOverrideRes = addKeyToGroup(doc, childRes.groupId, {
+      x: "1",
+      y: "0",
+      keycapColor: "#00ff00",
+      legendFont: "noto-sans",
+      defaultLegendStyle: { fontSize: "2.5" }, // overrides fontSize only; color inherits from Child
+      legends: {
+        "top-left": { text: "C", color: "#123456" }, // overrides slot color only
+      },
+      keytop: { shading: "cylindrical" }, // overrides shading only
+      opacity: "0.5",
+      switchType: "Alps SKCM/L",
+    });
+    doc = kOverrideRes.doc;
+
+    // Sub-group 1: no overrides of its own (contains a plain grandchild key)
+    const subPlainRes = addGroupToGroup(doc, childRes.groupId, "SubPlain");
+    doc = subPlainRes.doc;
+    const kGrandPlainRes = addKeyToGroup(doc, subPlainRes.groupId, {
+      x: "2",
+      y: "0",
+      legends: { "top-left": { text: "D" } },
+    });
+    doc = kGrandPlainRes.doc;
+
+    // Sub-group 2: overrides keycapColor, top-left position style, and switchType (contains a plain grandchild key)
+    const subOverrideRes = addGroupToGroup(doc, childRes.groupId, "SubOverride", {
+      keycapColor: "#ffff00",
+      positionLegendStyles: { "top-left": { color: "#abcdef" } },
+      opacity: "0.6",
+      switchType: "Gateron Low Profile 2.0",
+    });
+    doc = subOverrideRes.doc;
+    const kGrandOverrideRes = addKeyToGroup(doc, subOverrideRes.groupId, {
+      x: "3",
+      y: "0",
+      legends: { "top-left": { text: "E" } },
+    });
+    doc = kGrandOverrideRes.doc;
+
+    // Snapshot resolved attributes for all 4 keys BEFORE ungrouping
+    const beforePlain = resolveKeyAttributes(doc, kPlainRes.keyId);
+    const beforeOverride = resolveKeyAttributes(doc, kOverrideRes.keyId);
+    const beforeGrandPlain = resolveKeyAttributes(doc, kGrandPlainRes.keyId);
+    const beforeGrandOverride = resolveKeyAttributes(doc, kGrandOverrideRes.keyId);
+
+    // Ungroup Child into Parent
+    const ungrouped = ungroupGroup(doc, childRes.groupId);
+    const nextDoc = ungrouped.doc;
+
+    // Verify serialized document remains strictly valid
+    expect(deserializeDocument(serializeDocument(nextDoc)).ok).toBe(true);
+
+    const kPlain = nextDoc.nodes[kPlainRes.keyId] as KeyNode;
+    const kOverride = nextDoc.nodes[kOverrideRes.keyId] as KeyNode;
+    const subPlain = nextDoc.nodes[subPlainRes.groupId] as GroupNode;
+    const subOverride = nextDoc.nodes[subOverrideRes.groupId] as GroupNode;
+    const kGrandPlain = nextDoc.nodes[kGrandPlainRes.keyId] as KeyNode;
+
+    // Direct key without overrides receives Child's cosmetic & manufacturing modifiers
+    expect(kPlain.keycapColor).toBe("#0000ff");
+    expect(kPlain.legendFont).toBe("outfit");
+    expect(kPlain.defaultLegendStyle).toEqual({ fontSize: "4.2", color: "#ffffff" });
+    expect(kPlain.legends["top-left"]).toEqual({ text: "A", fontSize: "5.0", color: "#ffaa00" });
+    expect(kPlain.legends["bottom-right"]).toEqual({ text: "", color: "#00ffff" });
+    expect(kPlain.keytop).toEqual({ sideInset: "3.0", bottomInset: "3.6", shading: "spherical" });
+    expect(kPlain.opacity).toBe("0.5");
+    expect(kPlain.switchType).toBe("Kailh Choc V1 (CPG13500)");
+    expect(kPlain.ignoreForManufacturing).toBe(true);
+
+    // Direct key with overrides keeps its own overrides and inherits only missing fields
+    expect(kOverride.keycapColor).toBe("#00ff00");
+    expect(kOverride.legendFont).toBe("noto-sans");
+    expect(kOverride.defaultLegendStyle).toEqual({ fontSize: "2.5", color: "#ffffff" });
+    // Because kOverride had defaultLegendStyle.fontSize = "2.5" before ungroup, top-left fontSize stayed 2.5
+    expect(kOverride.legends["top-left"]).toEqual({ text: "C", color: "#123456" });
+    expect(kOverride.legends["bottom-right"]).toEqual({ text: "", color: "#00ffff" });
+    expect(kOverride.keytop).toEqual({
+      sideInset: "3.0",
+      bottomInset: "3.6",
+      shading: "cylindrical",
+    });
+    expect(kOverride.opacity).toBe("0.25");
+    expect(kOverride.switchType).toBe("Alps SKCM/L");
+    expect(kOverride.ignoreForManufacturing).toBe(true);
+
+    // Sub-group without overrides receives Child's cosmetic & manufacturing modifiers; its own child key stays clean (inheriting from subPlain)
+    expect(subPlain.keycapColor).toBe("#0000ff");
+    expect(subPlain.legendFont).toBe("outfit");
+    expect(subPlain.defaultLegendStyle).toEqual({ fontSize: "4.2", color: "#ffffff" });
+    expect(subPlain.positionLegendStyles).toEqual({
+      "top-left": { fontSize: "5.0", color: "#ffaa00" },
+      "bottom-right": { color: "#00ffff" },
+    });
+    expect(subPlain.keytop).toEqual({ sideInset: "3.0", bottomInset: "3.6", shading: "spherical" });
+    expect(subPlain.opacity).toBe("0.5");
+    expect(subPlain.switchType).toBe("Kailh Choc V1 (CPG13500)");
+    expect(subPlain.ignoreForManufacturing).toBe(true);
+    expect(kGrandPlain.keycapColor).toBeUndefined();
+    expect(kGrandPlain.switchType).toBeUndefined();
+    expect(kGrandPlain.ignoreForManufacturing).toBe(false);
+
+    // Sub-group with overrides preserves its own overrides while inheriting missing ones
+    expect(subOverride.keycapColor).toBe("#ffff00");
+    expect(subOverride.positionLegendStyles).toEqual({
+      "top-left": { fontSize: "5.0", color: "#abcdef" },
+      "bottom-right": { color: "#00ffff" },
+    });
+    expect(subOverride.opacity).toBe("0.3");
+    expect(subOverride.switchType).toBe("Gateron Low Profile 2.0");
+    expect(subOverride.ignoreForManufacturing).toBe(true);
+
+    // Every single key resolves to the exact same cosmetic & manufacturing attributes before and after ungrouping
+    for (const [id, before] of [
+      [kPlainRes.keyId, beforePlain],
+      [kOverrideRes.keyId, beforeOverride],
+      [kGrandPlainRes.keyId, beforeGrandPlain],
+      [kGrandOverrideRes.keyId, beforeGrandOverride],
+    ] as const) {
+      const after = resolveKeyAttributes(nextDoc, id);
+      expect(after.keycapColor.value).toBe(before.keycapColor.value);
+      expect(after.legendFont.value).toBe(before.legendFont.value);
+      expect(after.defaultLegendFontSize.value).toBe(before.defaultLegendFontSize.value);
+      expect(after.defaultLegendColor.value).toBe(before.defaultLegendColor.value);
+      expect(after.keytop.sideInset.value).toBe(before.keytop.sideInset.value);
+      expect(after.keytop.topInset.value).toBe(before.keytop.topInset.value);
+      expect(after.keytop.bottomInset.value).toBe(before.keytop.bottomInset.value);
+      expect(after.keytop.cornerRadius.value).toBe(before.keytop.cornerRadius.value);
+      expect(after.keytop.shading.value).toBe(before.keytop.shading.value);
+      expect(after.effectiveOpacity.equals(before.effectiveOpacity)).toBe(true);
+      expect(after.switchType.value).toBe(before.switchType.value);
+      expect(after.effectiveIgnoreForManufacturing).toBe(before.effectiveIgnoreForManufacturing);
+      expect(after.legends["top-left"].fontSize.value).toBe(before.legends["top-left"].fontSize.value);
+      expect(after.legends["top-left"].color.value).toBe(before.legends["top-left"].color.value);
+      expect(after.legends["bottom-right"].color.value).toBe(
+        before.legends["bottom-right"].color.value,
+      );
+      expect(after.legends["center-center"].color.value).toBe(
+        before.legends["center-center"].color.value,
+      );
+    }
+  });
+
+  it("keeps children inheriting from parent when ungrouping a group with no cosmetic or manufacturing overrides", () => {
+    let doc = createEmptyDocument();
+    const parentRes = addGroupToGroup(doc, doc.rootGroupId, "Parent", {
+      keycapColor: "#ff0000",
+      switchType: "Kailh Choc V2 (CPG135301)",
+      ignoreForManufacturing: true,
+    });
+    doc = parentRes.doc;
+
+    // Subgroup has no overrides (empty objects from previously reset fields, opacity 1, ignoreForManufacturing false)
+    const childRes = addGroupToGroup(doc, parentRes.groupId, "Child", {
+      defaultLegendStyle: {},
+      positionLegendStyles: {},
+      keytop: {},
+      opacity: "1",
+      ignoreForManufacturing: false,
+    });
+    doc = childRes.doc;
+
+    const kRes = addKeyToGroup(doc, childRes.groupId, { x: "0", y: "0" });
+    doc = kRes.doc;
+
+    const ungrouped = ungroupGroup(doc, childRes.groupId);
+    const keyAfter = ungrouped.doc.nodes[kRes.keyId] as KeyNode;
+
+    expect(keyAfter.keycapColor).toBeUndefined();
+    expect(keyAfter.legendFont).toBeUndefined();
+    expect(keyAfter.defaultLegendStyle).toBeUndefined();
+    expect(keyAfter.keytop).toBeUndefined();
+    expect(keyAfter.legends).toEqual({});
+    expect(keyAfter.opacity).toBe("1");
+    expect(keyAfter.switchType).toBeUndefined();
+    expect(keyAfter.ignoreForManufacturing).toBe(false);
+
+    const resolved = resolveKeyAttributes(ungrouped.doc, kRes.keyId);
+    expect(resolved.keycapColor.value).toBe("#ff0000");
+    expect(resolved.keycapColor.inheritedFrom).toBe(parentRes.groupId);
+    expect(resolved.switchType.value).toBe("Kailh Choc V2 (CPG135301)");
+    expect(resolved.switchType.inheritedFrom).toBe(parentRes.groupId);
+    expect(resolved.effectiveIgnoreForManufacturing).toBe(true);
   });
 });
