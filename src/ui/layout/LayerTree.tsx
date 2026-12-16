@@ -12,28 +12,36 @@ export function LayerTree() {
 
   // Auto-expand ancestors and scroll to the newly selected item when selection changes
   createEffect(
-    () => editorStore.selectedIds(),
-    (sel) => {
-      if (sel.length === 0) return;
+    () => {
+      const sel = editorStore.selectedIds();
+      if (sel.length === 0) return null;
       const targetId = sel[sel.length - 1]!;
       const doc = editorStore.doc();
-      if (!doc.nodes[targetId]) return;
+      if (!doc.nodes[targetId]) return null;
+      const ancestorIds = getAncestorChain(doc, targetId)
+        .slice(1)
+        .map((anc) => anc.id);
+      return { targetId, ancestorIds };
+    },
+    (info) => {
+      if (!info) return;
 
       // Ensure ancestors are expanded
-      const chain = getAncestorChain(doc, targetId);
-      let changed = false;
-      const next = { ...collapsed() };
-      for (let i = 1; i < chain.length; i += 1) {
-        const anc = chain[i]!;
-        if (next[anc.id]) {
-          next[anc.id] = false;
-          changed = true;
+      setCollapsed((prev) => {
+        let changed = false;
+        let next: Record<NodeId, boolean> | null = null;
+        for (const ancId of info.ancestorIds) {
+          if (prev[ancId]) {
+            if (!next) next = { ...prev };
+            next[ancId] = false;
+            changed = true;
+          }
         }
-      }
-      if (changed) setCollapsed(next);
+        return changed && next ? next : prev;
+      });
 
       requestAnimationFrame(() => {
-        rowRefs.get(targetId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        rowRefs.get(info.targetId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
     },
   );

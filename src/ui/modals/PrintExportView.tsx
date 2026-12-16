@@ -35,7 +35,7 @@ type ScalePreset = "1" | "2" | "4" | "custom";
 
 export function PrintExportView() {
   const [section, setSection] = createSignal<ExportSectionMode>("print");
-  const [targetGroupId, setTargetGroupId] = createSignal<NodeId>(editorStore.doc().rootGroupId);
+  const [targetGroupId, setTargetGroupId] = createSignal<NodeId | null>(null);
   const [busyMessage, setBusyMessage] = createSignal<string | null>(null);
 
   // 1:1 Print state
@@ -80,11 +80,11 @@ export function PrintExportView() {
   );
 
   // Ensure targetGroupId stays valid if document changes
-  const validTargetGroupId = createMemo(() => {
+  const validTargetGroupId = createMemo<NodeId>(() => {
     const d = editorStore.doc();
     const id = targetGroupId();
-    const n = d.nodes[id];
-    return n && n.type === "group" ? id : d.rootGroupId;
+    const n = id ? d.nodes[id] : undefined;
+    return id && n && n.type === "group" ? id : d.rootGroupId;
   });
 
   // Hierarchical list of selectable groups

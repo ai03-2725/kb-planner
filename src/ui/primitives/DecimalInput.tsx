@@ -33,10 +33,10 @@ export function DecimalInput(props: DecimalInputProps) {
   };
 
   createEffect(
-    () => ({ focused: focused(), val: props.value, mixed: props.mixed }),
+    () => ({ focused: focused(), external: displayedExternal() }),
     (state) => {
       if (!state.focused) {
-        setDraft(displayedExternal());
+        setDraft(state.external);
         setInvalid(false);
       }
     },

@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 
 export interface ColorInputProps {
   value: string | undefined;
@@ -10,14 +10,7 @@ export interface ColorInputProps {
 }
 
 export function ColorInput(props: ColorInputProps) {
-  const [draft, setDraft] = createSignal(props.value ?? "#e2e6ec");
-
-  createEffect(
-    () => ({ value: props.value, mixed: props.mixed }),
-    (s) => {
-      if (!s.mixed && s.value) setDraft(s.value);
-    },
-  );
+  const [draft, setDraft] = createSignal(() => (!props.mixed && props.value ? props.value : "#e2e6ec"));
 
   const safeColor = () => {
     const v = props.value ?? "#e2e6ec";
