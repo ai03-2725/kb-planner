@@ -5,7 +5,7 @@ The goal of this project is to create a webapp to plan computer keyboard layouts
 ## File Context and Warning
 This document is the initial brainstorming for the project written by hand; it was inspected and revised into `./original-brainsorming.md`.
 Last updated 2026-12-16 - scope and structure of the project have shifted after the very initial planning and implementation.  
-For the most up-to-date context, see `./project-context.md`.
+For the most up-to-date context, see `../project-context.md`.
 
 ---
 

@@ -176,6 +176,38 @@ export function nudgeNodes(
   return next;
 }
 
+/**
+ * Rotates selected keys (around their base centers) and non-root subgroups
+ * (around their rotationOrigin) by `deltaDeg` (positive = clockwise, negative = counter-clockwise).
+ * Effectively locked nodes and the root group are skipped unless `ignoreLocks` is true.
+ */
+export function rotateNodes(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  deltaDeg: DecimalStr,
+  options: { ignoreLocks?: boolean } = {},
+): KeyboardDocument {
+  const delta = D(deltaDeg);
+  if (delta.isZero()) return doc;
+
+  let changed = false;
+  const next = cloneDocument(doc);
+  for (const id of nodeIds) {
+    const node = next.nodes[id];
+    if (!node) continue;
+    if (!options.ignoreLocks && isNodeEffectivelyLocked(next, id)) continue;
+
+    if (node.type === "key") {
+      node.rotation = toDecimalStr(normalizeAngleDeg(D(node.rotation).plus(delta)));
+      changed = true;
+    } else if (node.parentId !== null) {
+      node.rotationAngle = toDecimalStr(normalizeAngleDeg(D(node.rotationAngle).plus(delta)));
+      changed = true;
+    }
+  }
+  return changed ? next : doc;
+}
+
 export function isNodeEffectivelyLocked(doc: KeyboardDocument, nodeId: NodeId): boolean {
   let currId: NodeId | null = nodeId;
   while (currId !== null) {

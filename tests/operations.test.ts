@@ -10,6 +10,7 @@ import {
   mirrorNodes,
   nudgeNodes,
   reparentGroupToGroup,
+  rotateNodes,
   ungroupGroup,
 } from "../src/engine/operations";
 import { getKeyStemWorldMm, getKeyToWorldTransform } from "../src/engine/transforms";
@@ -196,5 +197,40 @@ describe("document operations", () => {
 
     const del = deleteNodes(doc, [k.keyId]);
     expect(del.emptiedGroupIds).toEqual([g.groupId]);
+  });
+
+  it("rotates unlocked selected keys and subgroups clockwise and counter-clockwise while skipping locked nodes and root", () => {
+    let doc = createEmptyDocument();
+    const k1 = addKeyToGroup(doc, doc.rootGroupId, { x: "0", y: "0", rotation: "170" });
+    doc = k1.doc;
+    const kLocked = addKeyToGroup(doc, doc.rootGroupId, { x: "1", y: "0", rotation: "10", locked: true });
+    doc = kLocked.doc;
+    const grp = addGroupToGroup(doc, doc.rootGroupId, "Sub", { rotationAngle: "5" });
+    doc = grp.doc;
+    const grpLocked = addGroupToGroup(doc, doc.rootGroupId, "LockedSub", {
+      rotationAngle: "20",
+      locked: true,
+    });
+    doc = grpLocked.doc;
+
+    // Clockwise +15 deg wraps key 170 -> -175 and rotates subgroup 5 -> 20; locked items & root stay untouched
+    const cw = rotateNodes(
+      doc,
+      [k1.keyId, kLocked.keyId, grp.groupId, grpLocked.groupId, doc.rootGroupId],
+      "15",
+    );
+    expect((cw.nodes[k1.keyId] as KeyNode).rotation).toBe("-175");
+    expect((cw.nodes[kLocked.keyId] as KeyNode).rotation).toBe("10");
+    expect((cw.nodes[grp.groupId] as GroupNode).rotationAngle).toBe("20");
+    expect((cw.nodes[grpLocked.groupId] as GroupNode).rotationAngle).toBe("20");
+    expect((cw.nodes[doc.rootGroupId] as GroupNode).rotationAngle).toBe("0");
+
+    // Counter-clockwise -15 deg returns key -175 -> 170 and subgroup 20 -> 5
+    const ccw = rotateNodes(cw, [k1.keyId, grp.groupId], "-15");
+    expect((ccw.nodes[k1.keyId] as KeyNode).rotation).toBe("170");
+    expect((ccw.nodes[grp.groupId] as GroupNode).rotationAngle).toBe("5");
+
+    // No-op when only locked nodes / root group are selected returns original doc reference
+    expect(rotateNodes(doc, [kLocked.keyId, grpLocked.groupId, doc.rootGroupId], "15")).toBe(doc);
   });
 });

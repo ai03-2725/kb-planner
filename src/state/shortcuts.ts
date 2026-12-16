@@ -47,7 +47,21 @@ export function registerGlobalShortcuts(): () => void {
       return;
     }
 
+    // R / Shift+R -> rotate selected keys & subgroups CW / CCW by angle step
+    if (!mod && !e.altKey && key === "r") {
+      e.preventDefault();
+      const step = D(editorStore.preferences().angleStepDeg);
+      const delta = e.shiftKey ? toDecimalStr(step.neg()) : toDecimalStr(step);
+      editorStore.rotateSelected(delta);
+      return;
+    }
+
     if (mod) {
+      if (key === "a" && !e.shiftKey) {
+        e.preventDefault();
+        editorStore.selectAllInActiveGroup();
+        return;
+      }
       if (key === "z" && !e.shiftKey) {
         e.preventDefault();
         editorStore.undo();

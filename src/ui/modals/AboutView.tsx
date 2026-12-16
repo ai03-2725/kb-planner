@@ -63,6 +63,8 @@ export function AboutView() {
               ["M", "Move mode (auto-anchor snap)"],
               ["Shift (in Move)", "Disable snap (free-form)"],
               ["Arrow Keys", "Nudge by step (Shift=1U, Alt=Fine)"],
+              ["Ctrl/Cmd + A", "Select all in active group"],
+              ["R / Shift + R", "Rotate selected items CW / CCW"],
               ["Ctrl/Cmd + G", "Group selected items"],
               ["Ctrl/Cmd + Shift + G", "Ungroup selected subgroup"],
               ["Enter / Double-Click", "Enter subgroup isolation"],

@@ -4,7 +4,7 @@ This document defines the finalized tech stack, module boundaries, precision mat
 
 ## Warning
 Last updated 2026-12-16 - scope and structure of the project have shifted after the very initial planning and implementation.  
-For the most up-to-date context, see `./project-context.md`.
+For the most up-to-date context, see `../project-context.md`.
 
 ---
 

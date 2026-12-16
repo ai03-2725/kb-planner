@@ -2,7 +2,7 @@
 
 Read this document at the start of a new session to understand the project's purpose, architecture, invariants, module layout, and framework specifics without inspecting every file.
 
-For full original design rationale and requirements, see [original-brainstorming.md](./original-brainstorming.md) and [original-architecture.md](./original-architecture.md) - note that these documents may be out of date due to adjustments to project goals and spec after initial bringup.  
+For full original design rationale and requirements, see [original-brainstorming.md](./0-initial-planning/original-brainstorming.md) and [original-architecture.md](./0-initial-planning/original-architecture.md) - note that these documents may be out of date due to adjustments to project goals and spec after initial bringup.  
 
 ---
 

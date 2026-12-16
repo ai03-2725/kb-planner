@@ -31,6 +31,7 @@ import {
   mirrorNodes,
   nudgeNodes,
   reparentNodeToGroup,
+  rotateNodes,
   ungroupGroup,
   willNodeReparentChangePitch,
 } from "../engine/operations";
@@ -396,6 +397,16 @@ function createEditorStore() {
     );
   };
 
+  const selectAllInActiveGroup = () => {
+    const d = doc();
+    const group = d.nodes[activeGroupId()];
+    if (!group || group.type !== "group") return;
+    const selectableIds = group.childIds.filter(
+      (id) => d.nodes[id] !== undefined && !isNodeEffectivelyLocked(d, id),
+    );
+    selectNodes(selectableIds);
+  };
+
   const enterGroup = (groupId: NodeId) => {
     setMoveMode(null);
     const d = doc();
@@ -632,6 +643,15 @@ function createEditorStore() {
     const nextDoc = nudgeNodes(doc(), ids, dxU, dyU);
     if (nextDoc !== doc()) {
       commitDoc(nextDoc, "Nudge", "nudge");
+    }
+  };
+
+  const rotateSelected = (deltaDeg: DecimalStr) => {
+    const ids = validSelectedIds();
+    if (ids.length === 0) return;
+    const nextDoc = rotateNodes(doc(), ids, deltaDeg);
+    if (nextDoc !== doc()) {
+      commitDoc(nextDoc, "Rotate", "rotate");
     }
   };
 
@@ -937,6 +957,7 @@ function createEditorStore() {
     redo,
     selectNodes,
     toggleSelectNode,
+    selectAllInActiveGroup,
     enterGroup,
     leaveGroup,
     navigateIsolationTo,
@@ -951,6 +972,7 @@ function createEditorStore() {
     executeDeleteNodes,
     requestReparentNode,
     nudgeSelected,
+    rotateSelected,
     mirrorSelected,
     copySelected,
     pasteClipboard,

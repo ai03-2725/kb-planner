@@ -4,7 +4,7 @@ The goal of this project is to create a webapp to plan computer keyboard layouts
 
 ## Warning
 Last updated 2026-12-16 - scope and structure of the project have shifted after the very initial planning and implementation.  
-For the most up-to-date context, see `./project-context.md`.
+For the most up-to-date context, see `../project-context.md`.
 
 ## Context
 - The most often used community tool is keyboard-layout-editor (`https://www.keyboard-layout-editor.com`, or KLE for short), but it is a very legacy app at this point in 2026.
