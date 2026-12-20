@@ -12,11 +12,25 @@ import { PhIcon } from "../primitives/PhIcon";
 import { Popover } from "../primitives/Popover";
 import { Select } from "../primitives/Select";
 
+// Formatted timestamp function for naming files in a sane way
+function getFormattedTimestamp() {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  const year = now.getFullYear();
+  const month = pad(now.getMonth() + 1); // Months are 0-indexed
+  const day = pad(now.getDate());
+  const hours = pad(now.getHours());
+  const minutes = pad(now.getMinutes());
+
+  return `${year}-${month}-${day}_${hours}-${minutes}`;
+}
+
 export function Toolbar() {
   let fileInputRef: HTMLInputElement | undefined;
   let kleFileInputRef: HTMLInputElement | undefined;
 
-  const handleExportJson = () => {
+  const handleExportJson = (includeTimestamp: boolean) => {
     const text = editorStore.exportJsonText();
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -24,8 +38,9 @@ export function Toolbar() {
     const safeName = (editorStore.doc().name || "keyboard")
       .toLowerCase()
       .replace(/[^a-z0-9-_]+/g, "-");
+
     a.href = url;
-    a.download = `${safeName}.kbp.json`;
+    a.download = `${safeName}${includeTimestamp ? " " + getFormattedTimestamp(): ""}.kbplan.json`;
     a.click();
     URL.revokeObjectURL(url);
     editorStore.showToast("Exported Keyboard Planner JSON");
@@ -331,13 +346,20 @@ export function Toolbar() {
           label="Export JSON"
           icon="download-simple"
           title="Download Keyboard Planner JSON"
-          onClick={handleExportJson}
+          onClick={() => handleExportJson(true)}
           options={[
+            {
+              id: "export-json-without-timestamp",
+              label: "Export JSON without timestamp in filename",
+              icon: "download-simple",
+              description: "Useful for final exports",
+              onSelect: () => handleExportJson(false),
+            },
             {
               id: "print-export",
               label: "Print / Image Export",
               icon: "printer",
-              description: "1:1 PDF, SVG, PNG, JPG, WebP, AVIF",
+              description: "Export 1:1 print PDFs and high-resolution images",
               onSelect: () => editorStore.setActiveGlobalTab("export"),
             },
           ]}

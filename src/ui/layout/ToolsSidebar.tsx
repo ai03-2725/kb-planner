@@ -442,12 +442,12 @@ export function ToolsSidebar() {
             return (
               <div class="flex flex-col gap-3">
                 <span class="text-xs font-semibold text-text">Move Mode Snap Filters</span>
-                <FieldWrapper label="Grid Snap (Mutually Exclusive)">
+                <FieldWrapper label="Snap to Grid">
                   <Select<SnapGridMode>
                     value={snap().gridMode}
                     options={[
-                      { value: "group", label: "Group Grid (Active Group)" },
-                      { value: "global", label: "Global Grid (Root)" },
+                      { value: "group", label: "Active Group's Grid" },
+                      { value: "global", label: "Global Grid" },
                       { value: "none", label: "Disabled" },
                     ]}
                     onChange={(gridMode) => editorStore.updateSnapSettings({ gridMode })}
@@ -472,8 +472,7 @@ export function ToolsSidebar() {
                   />
                 </div>
                 <p class="text-[10px] leading-snug text-text-muted">
-                  Hold <strong class="text-text">Shift</strong> during Free Move mode to temporarily
-                  disable all snapping for free-form placement.
+                  Hold <strong class="text-text">Shift</strong> during Free Move mode to disable all snapping.
                 </p>
               </div>
             );
@@ -664,7 +663,7 @@ export function ToolsSidebar() {
 
                 <div class="rounded-[4px] border border-border bg-panel px-2 py-1.5 text-[10px] leading-snug text-text-muted">
                   Unit size settings apply per group. Changes affect {targetSummary().dialogTarget}{" "}
-                  and any child groups that inherit from it.
+                  and any child groups which do not override.
                 </div>
               </div>
             );
@@ -946,8 +945,7 @@ export function ToolsSidebar() {
 
                 <div class="rounded-[4px] border border-border bg-panel px-2 py-1.5 text-[10px] leading-snug text-text-muted">
                   Keycap size &amp; fillet settings apply per group. Changes affect{" "}
-                  {targetSummary().dialogTarget} and inheriting children (keys can still override
-                  individually in the Physical pane).
+                  {targetSummary().dialogTarget} and any child groups which do not override.
                 </div>
               </div>
             );

@@ -1801,7 +1801,7 @@ export function DetailsPane() {
                   }
                 />
                 <span class="text-[11px] text-text-muted">
-                  Treats selected keys/groups as nonexistent when generating plates or PCBs in future manufacturing tabs.
+                  Treats selected keys/groups as nonexistent when generating production files.
                 </span>
               </div>
             </div>

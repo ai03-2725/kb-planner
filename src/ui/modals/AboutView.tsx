@@ -13,41 +13,40 @@ export function AboutView() {
       <div class="mx-auto flex max-w-3xl flex-col gap-5">
         {/* Overview Card */}
         <section class="rounded-[6px] border border-border bg-panel p-5">
-          <div class="flex items-center gap-2.5">
-            <h1 class="text-base font-semibold text-text">Keyboard Planner</h1>
+          <div class="flex items-center gap-3">
+            <div class="flex flex-row items-center gap-1.25">
+              <h1 class="text-base font-semibold text-text">Keyboard Planner</h1>
+              <p class="text-[12px]">by ai03</p>
+            </div>
             <span class="rounded-[4px] border border-border bg-input px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
               ai03-kb-planner • schema v1
             </span>
           </div>
 
           <p class="mt-3 text-xs leading-relaxed text-text-muted">
-            Keyboard Planner is a modern, precision-focused visual editor for designing mechanical
-            and low-profile computer keyboard layouts. Built as an exact CAD-minded alternative to
-            legacy layout editors, it separates unit bounding boxes from physical keycap and keytop
-            dimensions, supports nested rotated groups with per-group keypitches, and computes
-            real-world keycap clearances using arbitrary-precision decimal arithmetic.
+            Keyboard Planner is a modern keyboard layout design suite with designers in mind, incorporating all the features I wished I had for the past decade. <br/>
+            With group nesting, per-group keypitch, free move with auto-snap, and real-time keycap clearance checks, Keyboard Planner allows you to quickly fit together numerous keys without strain - and then lets you to break free from the grid for layouts the world has yet to see.
           </p>
 
           <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
-              <div class="text-xs font-semibold text-text">Exact Geometry</div>
+              <div class="text-xs font-semibold text-text">Exacting Geometry</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
-                30-digit decimal math, rigid non-square pitch rotations, union-before-inset L-shaped
-                and stepped keys, and configurable outer/inner fillets.
+                Keyboard Planner calculates and stores 30-digit decimal math, ensuring that everything from positions to rotations are exactly as you intend them to be.<br/>
               </p>
             </div>
             <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
-              <div class="text-xs font-semibold text-text">Real Clearance Checks</div>
+              <div class="text-xs font-semibold text-text">True Clearance Checks</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
-                Unit overlap and keycap minimum-clearance detection with millimeter witness readouts
-                and live clearance alerts during Move mode.
+                Unit bounds and individual keycaps are tracked separately for real-time clearance and overlap detection. <br/>
+                Keycap shapes can be defined per-group and per-key to match your real-world samples.
               </p>
             </div>
             <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
-              <div class="text-xs font-semibold text-text">Local-First &amp; Portable</div>
+              <div class="text-xs font-semibold text-text">Local and Portable</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
-                Runs entirely in your browser with automatic localStorage saves, KLE JSON import,
-                true-scale 1:1 tiled PDFs, outlined SVGs, and PNG/WebP/AVIF exports.
+                Runs entirely in your browser with automatic saves to browser storage. <br/>
+                Import KLE JSONs when needed, output 1:1 prints and high-resolution images when desired.
               </p>
             </div>
           </div>

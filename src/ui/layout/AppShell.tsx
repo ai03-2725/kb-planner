@@ -41,13 +41,13 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
   {
     id: "editor",
     label: "Key Layout Editor",
-    description: "Design key geometry, groups, and legends",
+    description: "Place keys and specify legends",
     icon: "wrench",
   },
   {
     id: "export",
     label: "Print / Image Export",
-    description: "True-scale 1:1 PDF, vector SVG, and raster images",
+    description: "Print 1:1 for testing, export images for showcasing",
     icon: "printer",
   },
 ];
