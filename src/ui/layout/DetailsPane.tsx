@@ -493,12 +493,12 @@ export function DetailsPane() {
                     type="button"
                     disabled={isMixedType()}
                     onClick={() => setActiveLegendSlot(pos)}
-                    class={`h-6 w-9 rounded border text-[10px] font-medium transition-colors disabled:cursor-not-allowed ${
+                    class={`h-6 w-9 rounded-[4px] border text-[10px] font-medium transition-colors disabled:cursor-not-allowed ${
                       slot() === pos
-                        ? "border-selection bg-selection-soft text-text"
+                        ? "border-control-active bg-control-active text-control-active-fg"
                         : hasText()
-                          ? "border-border-strong bg-panel-elevated text-text"
-                          : "border-border bg-canvas text-text-muted hover:bg-panel-hover"
+                          ? "border-border-strong bg-input text-text"
+                          : "border-border bg-control text-text-muted hover:bg-control-hover hover:text-text"
                     }`}
                   >
                     {LEGEND_LABELS[pos]}
@@ -529,7 +529,7 @@ export function DetailsPane() {
                       `legend-text-${s}`,
                     );
                   }}
-                  class="w-full resize-none rounded border border-border bg-canvas px-2 py-1 text-xs leading-tight text-text focus:border-selection focus:outline-none disabled:cursor-not-allowed"
+                  class="w-full resize-none rounded-[4px] border border-border bg-input px-2 py-1 text-xs leading-tight text-text focus:border-selection focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-control-disabled disabled:text-text-disabled"
                 />
                 <UnicodeGlyphPicker
                   disabled={isMixedType()}
@@ -630,10 +630,10 @@ export function DetailsPane() {
   };
 
   return (
-    <section class="flex h-60 shrink-0 flex-col border-t border-border bg-panel">
+    <section class="flex h-60 shrink-0 flex-col border-t border-border bg-toolbar">
       {/* Details Header: Persistent 3 Tabs + Selection Info + Duplicated Lock Control */}
-      <div class="flex items-center justify-between border-b border-border px-3">
-        <div class="flex items-center gap-1">
+      <div class="flex h-9 shrink-0 items-center justify-between border-b border-border bg-toolbar px-3">
+        <div class="flex h-full items-center gap-1">
           {(
             [
               ["physical", "Physical"],
@@ -644,9 +644,9 @@ export function DetailsPane() {
             <button
               type="button"
               onClick={() => setTab(id)}
-              class={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              class={`flex h-full items-center border-b-2 px-3 text-xs font-medium transition-colors ${
                 activeTab() === id
-                  ? "border-selection text-text"
+                  ? "border-text text-text"
                   : "border-transparent text-text-muted hover:text-text"
               }`}
             >
@@ -668,18 +668,19 @@ export function DetailsPane() {
               }
             />
           </Show>
-          <span class="text-xs text-text-muted">{selectionSummary()}</span>
+          <span class="text-xs font-medium text-text-muted">{selectionSummary()}</span>
         </div>
       </div>
 
       {/* Details Body */}
-      <div class="flex-1 overflow-auto px-4 py-3">
+      <div class="flex-1 overflow-auto bg-toolbar px-4 py-3">
         <Show
           when={selectedNodes().length > 0}
           fallback={
             <div class="flex h-full items-center justify-center gap-3 text-xs text-text-muted">
               <span>Select a key or group to inspect and edit its properties.</span>
               <Button
+                variant="toolbar"
                 size="xs"
                 onClick={() => editorStore.selectNodes([editorStore.activeGroupId()])}
               >
@@ -990,7 +991,7 @@ export function DetailsPane() {
                             "rename-group",
                           );
                         }}
-                        class="h-7 w-40 rounded border border-border bg-canvas px-2 text-xs text-text focus:border-selection focus:outline-none"
+                        class="h-[26px] w-40 rounded-[4px] border border-border bg-input px-2 text-xs font-medium text-text focus:border-selection focus:outline-none"
                       />
                     </FieldWrapper>
 
@@ -1205,7 +1206,7 @@ export function DetailsPane() {
                               `Apply ${preset.label}`,
                             )
                           }
-                          class="rounded border border-border bg-canvas px-1.5 py-0.5 text-[10px] text-text-muted hover:border-border-strong hover:text-text"
+                          class="rounded-[4px] border border-border bg-input px-1.5 py-0.5 text-[10px] font-medium text-text-muted transition-colors hover:border-border-strong hover:bg-input-hover hover:text-text"
                         >
                           {preset.insetX}mm
                         </button>

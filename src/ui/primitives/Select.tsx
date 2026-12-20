@@ -28,7 +28,7 @@ export function Select<T extends string = string>(props: SelectProps<T>) {
           props.onChange(val as T);
         }
       }}
-      class={`h-7 w-full rounded border border-border bg-canvas px-2 text-xs transition-colors focus:border-selection focus:outline-none disabled:cursor-not-allowed ${props.inherited ? "italic text-text-inherited" : "text-text"} ${props.class ?? ""}`}
+      class={`h-[26px] w-full rounded-[4px] border border-border bg-input px-2 text-xs font-medium transition-colors focus:border-selection focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-control-disabled disabled:text-text-disabled ${props.inherited ? "italic text-text-inherited" : "text-text"} ${props.class ?? ""}`}
     >
       <Show when={props.mixed}>
         <option value="__mixed__" disabled>

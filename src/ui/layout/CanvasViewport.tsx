@@ -7,6 +7,7 @@ import {
   ensureSymbolsFallbackLoaded,
   subscribeFontLoads,
 } from "../../fonts/registry";
+import { DEFAULT_CANVAS_COLOR } from "../../model/defaults";
 import { collectDescendantKeyIds } from "../../model/resolve";
 import type { GroupNode, KeyNode, LegendFontId, NodeId, SnapGridMode } from "../../model/schema";
 import {
@@ -17,6 +18,7 @@ import {
 import type { Point2D } from "../../render/types";
 import { editorStore } from "../../state/editorStore";
 import { Button } from "../primitives/Button";
+import { PhIcon } from "../primitives/PhIcon";
 
 export function CanvasViewport() {
   let containerRef: HTMLDivElement | undefined;
@@ -428,7 +430,8 @@ export function CanvasViewport() {
   return (
     <div
       ref={containerRef}
-      class={`relative flex-1 overflow-hidden bg-canvas select-none ${
+      style={{ background: editorStore.doc().canvasColor ?? DEFAULT_CANVAS_COLOR }}
+      class={`relative flex-1 overflow-hidden select-none ${
         isPanning()
           ? "cursor-grabbing"
           : spaceDown()
@@ -527,9 +530,9 @@ export function CanvasViewport() {
             return (
               <div class="flex flex-col items-end">
                 <div
-                  class={`flex items-center gap-2 rounded-md border bg-panel/95 px-2.5 py-1 text-xs shadow-lg backdrop-blur ${
+                  class={`flex items-center gap-2 rounded-[6px] border bg-panel-elevated/95 px-2.5 py-1 text-xs shadow-lg backdrop-blur ${
                     isClean()
-                      ? "border-emerald-500/50 text-emerald-400"
+                      ? "border-ok/50 text-ok"
                       : isOverlap()
                         ? "border-collision/60 text-collision"
                         : "border-warning/60 text-warning"
@@ -539,7 +542,7 @@ export function CanvasViewport() {
                     when={!isClean()}
                     fallback={
                       <span class="flex items-center gap-1.5 font-medium">
-                        <span>✓</span>
+                        <PhIcon name="check" size={13} />
                         <span>
                           {editorStore.preferences().collisionMode === "unit"
                             ? "No unit overlaps"
@@ -554,15 +557,18 @@ export function CanvasViewport() {
                       class="flex items-center gap-2 text-left"
                       title="Click to inspect collision / clearance issues"
                     >
+                      <PhIcon name="warning" size={13} />
                       <span class="font-semibold">{count()}</span>
                       <span class="text-text-muted">
                         {editorStore.preferences().collisionMode === "unit"
                           ? `unit overlap${count() === 1 ? "" : "s"}`
                           : `clearance / overlap issue${count() === 1 ? "" : "s"}`}
                       </span>
-                      <span class="ml-0.5 text-[10px] text-text-muted">
-                        {issuesOpen() ? "▴" : "▾"}
-                      </span>
+                      <PhIcon
+                        name="caret-down"
+                        size={12}
+                        class={`text-text-muted transition-transform ${issuesOpen() ? "rotate-180" : ""}`}
+                      />
                     </button>
                   </Show>
                 </div>
@@ -684,6 +690,7 @@ export function CanvasViewport() {
                 ).map(([mode, label]) => (
                   <Button
                     size="xs"
+                    canvasAccent
                     active={snap().gridMode === mode}
                     onClick={() => setGrid(mode)}
                   >
@@ -694,6 +701,7 @@ export function CanvasViewport() {
               <div class="flex items-center gap-1">
                 <Button
                   size="xs"
+                  canvasAccent
                   active={snap().keyCorners}
                   onClick={() =>
                     editorStore.updateSnapSettings({ keyCorners: !snap().keyCorners })
@@ -703,6 +711,7 @@ export function CanvasViewport() {
                 </Button>
                 <Button
                   size="xs"
+                  canvasAccent
                   active={snap().keyEdges}
                   onClick={() =>
                     editorStore.updateSnapSettings({ keyEdges: !snap().keyEdges })
@@ -712,6 +721,7 @@ export function CanvasViewport() {
                 </Button>
                 <Button
                   size="xs"
+                  canvasAccent
                   active={snap().keyCenters}
                   onClick={() =>
                     editorStore.updateSnapSettings({ keyCenters: !snap().keyCenters })

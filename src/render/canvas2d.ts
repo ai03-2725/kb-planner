@@ -3,6 +3,7 @@ import type { ResolvedScene } from "../engine/geometry";
 import type { MarqueeMode } from "../engine/hitTest";
 import type { SnapHitKind } from "../engine/snapping";
 import { getLegendFontCss, getLegendFontWeight } from "../fonts/fontStacks";
+import { DEFAULT_CANVAS_COLOR } from "../model/defaults";
 import {
   ALL_LEGEND_POSITIONS,
   type KeyboardDocument,
@@ -136,6 +137,7 @@ function drawActiveGroupGrid(
   camera: CameraState,
   viewportWidth: number,
   viewportHeight: number,
+  isLightBg: boolean,
 ): void {
   const gBounds = scene.groups[activeGroupId];
   if (!gBounds) return;
@@ -188,7 +190,7 @@ function drawActiveGroupGrid(
   // Minor 0.25U grid when zoomed in comfortably
   if (camera.zoom * Math.min(pitchXMm, pitchYMm) >= 40 && stepX === 1 && stepY === 1) {
     ctx.beginPath();
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
+    ctx.strokeStyle = isLightBg ? "rgba(0, 0, 0, 0.055)" : "rgba(255, 255, 255, 0.045)";
     ctx.lineWidth = pxLine;
     for (let ix = startIx * 4; ix <= endIx * 4; ix += 1) {
       if (ix % 4 === 0) continue;
@@ -207,7 +209,7 @@ function drawActiveGroupGrid(
 
   // Major 1U grid
   ctx.beginPath();
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.13)";
+  ctx.strokeStyle = isLightBg ? "rgba(0, 0, 0, 0.14)" : "rgba(255, 255, 255, 0.11)";
   ctx.lineWidth = pxLine;
   for (let ix = startIx; ix <= endIx; ix += stepX) {
     const x = ix * pitchXMm;
@@ -223,7 +225,7 @@ function drawActiveGroupGrid(
 
   // Subtle origin crosshair for the active group (0, 0)
   ctx.beginPath();
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.strokeStyle = isLightBg ? "rgba(2, 132, 199, 0.55)" : "rgba(56, 189, 248, 0.45)";
   ctx.lineWidth = pxLine * 1.5;
   ctx.moveTo(-4, 0);
   ctx.lineTo(4, 0);
@@ -573,8 +575,11 @@ export function renderInteractiveCanvas(
     showUnitBounds = true,
   } = opts;
 
+  const canvasBg = doc.canvasColor ?? DEFAULT_CANVAS_COLOR;
+  const isLightBg = isLightColor(canvasBg);
+
   ctx.save();
-  ctx.fillStyle = "#14171c";
+  ctx.fillStyle = canvasBg;
   ctx.fillRect(0, 0, viewportWidth, viewportHeight);
 
   // Apply camera transform (world mm -> screen px)
@@ -582,7 +587,7 @@ export function renderInteractiveCanvas(
   ctx.scale(camera.zoom, camera.zoom);
 
   if (showGrid) {
-    drawActiveGroupGrid(ctx, scene, activeGroupId, camera, viewportWidth, viewportHeight);
+    drawActiveGroupGrid(ctx, scene, activeGroupId, camera, viewportWidth, viewportHeight, isLightBg);
   }
 
   const isIsolated = activeGroupId !== doc.rootGroupId;

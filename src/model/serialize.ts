@@ -306,6 +306,10 @@ export function deserializeDocument(rawText: string): DeserializeResult {
     return { ok: false, error: "Invalid document: missing string name." };
   }
 
+  if (parsed.canvasColor !== undefined && typeof parsed.canvasColor !== "string") {
+    return { ok: false, error: "Invalid document: canvasColor must be a string." };
+  }
+
   if (typeof parsed.rootGroupId !== "string" || parsed.rootGroupId === "") {
     return { ok: false, error: "Invalid document: missing rootGroupId." };
   }
@@ -408,6 +412,7 @@ export function deserializeDocument(rawText: string): DeserializeResult {
       tool: TOOL_IDENTIFIER,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       name: parsed.name,
+      ...(parsed.canvasColor !== undefined ? { canvasColor: parsed.canvasColor } : {}),
       rootGroupId: parsed.rootGroupId,
       nodes: cleanNodes,
     },

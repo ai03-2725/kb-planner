@@ -52,6 +52,7 @@ export type CollisionMode = "unit" | "keycap" | "none";
 export type EmptyGroupBehavior = "ask" | "keep" | "delete";
 export type DetailsTab = "physical" | "cosmetic" | "manufacturing";
 export type SnapGridMode = "group" | "global" | "none";
+export type UiTheme = "light" | "dark";
 
 export interface SnapSettings {
   gridMode: SnapGridMode;
@@ -169,6 +170,7 @@ export interface KeyboardDocument {
   tool: typeof TOOL_IDENTIFIER;
   schemaVersion: typeof CURRENT_SCHEMA_VERSION;
   name: string;
+  canvasColor?: string;
   rootGroupId: NodeId;
   nodes: Record<NodeId, SceneNode>;
 }
@@ -182,5 +184,7 @@ export interface EditorPreferences {
   confirmDeleteGroup: boolean;
   emptyGroupBehavior: EmptyGroupBehavior;
   activeDetailsTab: DetailsTab;
+  uiTheme: UiTheme;
+  layersSidebarOpen: boolean;
   snap: SnapSettings;
 }

@@ -8,6 +8,7 @@ export interface DecimalInputProps {
   inherited?: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  prefix?: string;
   suffix?: string;
   min?: number;
   max?: number;
@@ -18,6 +19,7 @@ export interface DecimalInputProps {
   onStep?: (delta: DecimalStr) => void;
   placeholder?: string;
   class?: string;
+  inputClass?: string;
   onCommit: (next: DecimalStr) => void;
 }
 
@@ -73,7 +75,8 @@ export function DecimalInput(props: DecimalInputProps) {
     }
   };
 
-  const hasStepper = () => props.step !== undefined && isValidDecimalStr(props.step) && D(props.step).gt(0);
+  const hasStepper = () =>
+    props.step !== undefined && isValidDecimalStr(props.step) && D(props.step).gt(0);
 
   const applyStep = (sign: 1 | -1) => {
     if (props.disabled || !hasStepper()) return;
@@ -89,7 +92,6 @@ export function DecimalInput(props: DecimalInputProps) {
     let next = D(props.value).plus(signedDelta);
 
     if (props.positiveOnly && next.lte(0)) {
-      // Do not step to zero or negative on positive-only fields
       return;
     }
     if (props.min !== undefined && next.lt(props.min)) {
@@ -108,7 +110,8 @@ export function DecimalInput(props: DecimalInputProps) {
   const stepDisabled = () => Boolean(props.disabled || (props.mixed && !props.onStep));
 
   const suffixPadClass = () =>
-    props.suffix ? (props.suffix.length >= 2 ? "pr-8" : "pr-5") : "";
+    props.suffix ? (props.suffix.length >= 2 ? "pr-7" : "pr-5") : "";
+  const prefixPadClass = () => (props.prefix ? "pl-4" : "");
 
   return (
     <div
@@ -122,13 +125,18 @@ export function DecimalInput(props: DecimalInputProps) {
           disabled={stepDisabled()}
           title={`Decrease by ${props.step}${props.suffix ? ` ${props.suffix}` : ""}`}
           onClick={() => applyStep(-1)}
-          class="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-l border border-r-0 border-border bg-panel-elevated text-xs font-medium text-text-muted transition-colors hover:bg-panel-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-45"
+          class="inline-flex h-[26px] w-5 shrink-0 items-center justify-center rounded-l-[4px] border border-r-0 border-border bg-control text-xs font-medium text-text-muted transition-colors hover:bg-control-hover hover:text-text active:bg-control-pressed disabled:cursor-not-allowed disabled:bg-control-disabled disabled:text-text-disabled"
         >
           −
         </button>
       </Show>
 
       <div class="relative flex min-w-0 flex-1 items-center">
+        <Show when={props.prefix}>
+          <span class="pointer-events-none absolute left-1.5 text-[11px] font-medium text-text-muted">
+            {props.prefix}
+          </span>
+        </Show>
         <input
           type="text"
           inputmode="decimal"
@@ -159,10 +167,10 @@ export function DecimalInput(props: DecimalInputProps) {
               e.currentTarget.blur();
             }
           }}
-          class={`h-7 w-full min-w-0 border bg-canvas px-1.5 font-mono text-xs transition-colors placeholder:font-sans placeholder:italic placeholder:text-text-muted/70 focus:outline-none disabled:cursor-not-allowed ${hasStepper() ? "rounded-none" : "rounded px-2"} ${suffixPadClass()} ${invalid() ? "border-collision text-collision" : "border-border focus:border-selection"} ${props.inherited && !focused() ? "italic text-text-inherited" : "text-text"}`}
+          class={`h-[26px] w-full min-w-0 border bg-input px-1.5 text-xs font-medium tabular-nums transition-colors placeholder:italic placeholder:text-text-muted/80 focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-control-disabled disabled:text-text-disabled ${hasStepper() ? "rounded-none" : "rounded-[4px] px-2"} ${prefixPadClass()} ${suffixPadClass()} ${invalid() ? "border-collision text-collision" : "border-border focus:border-selection"} ${props.inherited && !focused() ? "italic text-text-inherited" : "text-text"} ${props.inputClass ?? ""}`}
         />
         <Show when={props.suffix}>
-          <span class="pointer-events-none absolute right-1.5 text-[10px] text-text-muted">
+          <span class="pointer-events-none absolute right-1.5 text-[10px] font-medium text-text-muted">
             {props.suffix}
           </span>
         </Show>
@@ -175,7 +183,7 @@ export function DecimalInput(props: DecimalInputProps) {
           disabled={stepDisabled()}
           title={`Increase by ${props.step}${props.suffix ? ` ${props.suffix}` : ""}`}
           onClick={() => applyStep(1)}
-          class="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-r border border-l-0 border-border bg-panel-elevated text-xs font-medium text-text-muted transition-colors hover:bg-panel-hover hover:text-text disabled:cursor-not-allowed disabled:opacity-45"
+          class="inline-flex h-[26px] w-5 shrink-0 items-center justify-center rounded-r-[4px] border border-l-0 border-border bg-control text-xs font-medium text-text-muted transition-colors hover:bg-control-hover hover:text-text active:bg-control-pressed disabled:cursor-not-allowed disabled:bg-control-disabled disabled:text-text-disabled"
         >
           +
         </button>

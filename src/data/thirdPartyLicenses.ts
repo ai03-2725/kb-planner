@@ -73,8 +73,26 @@ export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
     url: "https://tailwindcss.com",
     notes: "CSS design-token and utility styling compiler.",
   },
+  {
+    name: "Phosphor Icons (@phosphor-icons/core)",
+    version: "2.1.1",
+    category: "Library",
+    license: "MIT",
+    author: "Helena Zhang & Tobias Fried (Phosphor Icons)",
+    url: "https://phosphoricons.com",
+    notes: "Icon family used throughout the application interface.",
+  },
 
-  // Bundled Open-Source Fonts (packaged via Fontsource)
+  // Bundled Open-Source Fonts
+  {
+    name: "DINish (Variable)",
+    version: "1.x",
+    category: "Font",
+    license: "OFL-1.1",
+    author: "playbeing (DINish Project Authors)",
+    url: "https://github.com/playbeing/dinish",
+    notes: "Primary application UI variable typeface (slnt, wdth, wght).",
+  },
   {
     name: "Google Sans Flex (@fontsource-variable/google-sans-flex)",
     version: "5.3.5",

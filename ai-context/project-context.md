@@ -28,10 +28,10 @@ For full original design rationale and requirements, see [original-brainstorming
 
 - **Environment:** Node.js `>=22.12` (local `v24.16.0`), `pnpm`.
 - **Core Stack:** **Solid.js 2.0** (`solid-js@^2.0.5`, `@solidjs/web@^2.0.5`, `@solidjs/vite-plugin@^3.0.1`), **Vite 8**, **TypeScript** (`strict: true`, `noUncheckedIndexedAccess: true`), **Tailwind CSS v4** (`@tailwindcss/vite`), **HTML5 Canvas 2D**, **Vitest 5**.
-- **Key Libraries:** `decimal.js`, `json5`, `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
+- **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
 - **Commands:**
   - `pnpm dev` — start Vite dev server
-  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**9 files, 42 tests**)
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**9 files, 46 tests**)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
 
@@ -47,6 +47,7 @@ For full original design rationale and requirements, see [original-brainstorming
 
 ```text
 public/fonts/
+  DINish-Variable.woff2                # Self-hosted DINish variable UI typeface (slnt, wdth, wght)
   GoogleSansFlex-Rounded.{woff2,ttf}   # Pre-instanced fully static ROND=100, wght=500
   Inter-Medium.ttf, Outfit-Medium.ttf, LINESeedJP-Latin.ttf, NotoSans-Medium.ttf
   NotoSansSymbols2-Keyboard.ttf        # Subsetted keyboard symbol fallback TTFs for SVG/PDF
@@ -93,23 +94,25 @@ src/
 ├── data/
 │   └── thirdPartyLicenses.ts          # Third-party runtime library & font license catalog (keep updated!)
 └── ui/
-    ├── styles/theme.css               # Tailwind v4 @import, Google Sans Flex @font-face, @theme tokens
+    ├── styles/theme.css               # Tailwind v4 @import, DINish + Google Sans Flex @font-face, Light default + [data-theme="dark"] tokens
     ├── primitives/                    # Shared consistent UI components (avoid ad-hoc Tailwind sprawl)
-    │   ├── Button.tsx                 # Button + SplitButton
+    │   ├── Button.tsx                 # Button + SplitButton (26px CAD controls)
     │   ├── Checkbox.tsx               # Supports indeterminate (mixed multi-select)
     │   ├── ColorInput.tsx             # Hex input + native swatch
     │   ├── DecimalInput.tsx           # Exact Decimal input, optional −/+ steppers, Mixed/Inherited states
     │   ├── FieldWrapper.tsx           # Label + Inherited badge + Reset button + disabledReason tooltip
     │   ├── Modal.tsx                  # Portaled dialog with Esc/backdrop close
-    │   ├── Popover.tsx                # Anchored click popover
+    │   ├── PhIcon.tsx                 # Selective Phosphor Icons SVG wrapper (@phosphor-icons/core)
+    │   ├── Popover.tsx                # Portaled fixed-position click popover (bottom or right side)
     │   ├── Select.tsx                 # Styled select with Mixed/Inherited states
     │   └── UnicodeGlyphPicker.tsx     # Portaled fixed-position symbol picker (escapes overflow-auto)
     ├── layout/
-    │   ├── AppShell.tsx               # Top global tabs (Editor / Print & Export / About) + toasts
-    │   ├── Toolbar.tsx                # Add/Group/Move/Snap/Mirror/Undo/Pitch/Keycap/Check/Step/Settings/IO
-    │   ├── CanvasViewport.tsx         # DPR RAF canvas, pan/zoom/marquee/Move, breadcrumbs, issue jumper
-    │   ├── LayerTree.tsx              # Affinity-style tree: subgroups first, lock toggle, DnD reparent
-    │   └── DetailsPane.tsx            # Persistent 3-tab bottom inspector + steppers + keytop presets
+    │   ├── AppShell.tsx               # Top Navbar (ai03 mark, centered workspace switcher pill, About + Light/Dark toggle) + toasts
+    │   ├── Toolbar.tsx                # Top Toolbar: Project Name, Clearance Check, Step Increment dialog, Options (canvasColor + safeguards), I/O, Layers toggle
+    │   ├── ToolsSidebar.tsx           # Left 231px Tools rail: Keys, Groups, Transform, Modify, Per-Group Sizing (selected or active group)
+    │   ├── CanvasViewport.tsx         # DPR RAF canvas (#1E1E1E default / doc.canvasColor), pan/zoom/marquee/Move, breadcrumbs, issue jumper
+    │   ├── LayerTree.tsx              # Right collapsible 231px Layers Browser: subgroups first, lock toggle, DnD reparent
+    │   └── DetailsPane.tsx            # Persistent 240px 3-tab bottom inspector + steppers + keytop presets
     └── modals/
         ├── EditorModals.tsx           # SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError
         ├── PrintExportView.tsx        # 1:1 PDF / Direct Print & Image Export tab + live preview
@@ -125,7 +128,7 @@ tests/                                 # Vitest unit suites (42 tests)
 ## 4. Core Architectural Invariants & Subtle Details
 
 ### Data Model & Serialization
-- **Envelope:** `{ tool: "ai03-kb-planner", schemaVersion: 1, name, rootGroupId, nodes }`.
+- **Envelope:** `{ tool: "ai03-kb-planner", schemaVersion: 1, name, canvasColor?, rootGroupId, nodes }` (optional `canvasColor` overrides default `#1e1e1e` canvas background).
 - **Normalized tree:** `nodes: Record<NodeId, GroupNode | KeyNode>` with bidirectional `parentId` + `childIds`. Root group always has `parentId: null` and complete default `geometry` & `keytop`.
 - **Full-precision decimals:** All coordinates, dimensions, angles, insets, and pitches are stored as base-10 `DecimalStr` strings produced by `PrecDecimal` (30 significant digits, `ROUND_HALF_EVEN`). Display inputs round to 4 decimals while blurred and reveal full precision on focus.
 - **Current defaults (`src/model/defaults.ts`):**
@@ -134,7 +137,7 @@ tests/                                 # Vitest unit suites (42 tests)
     - `Default`: side `2.6 mm`, top `0.5 mm`, bottom `3.5136 mm`, corner radius `1.325 mm`
     - `Cherry`: side `3 mm`, top `0.5 mm`, bottom `3.6 mm`, corner radius `1.375 mm`
   - Legend font: `google-sans-flex`, size `3.4` (`mm`), color `#1e2430`; Keycap color: `#e2e6ec`.
-  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`.
+  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`, UI theme `"light"` (default on first load; toggleable to `"dark"` without affecting canvas color), Layers sidebar open `true`.
 
 ### Geometry, Transforms & Contours
 - **Coordinate system:** Y-down screen coordinates; positive rotation is **clockwise**.

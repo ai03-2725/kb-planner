@@ -3,6 +3,7 @@ import { formatDecimalForDisplay } from "../../engine/decimal";
 import { getAncestorChain } from "../../model/resolve";
 import type { GroupNode, KeyNode, NodeId } from "../../model/schema";
 import { editorStore } from "../../state/editorStore";
+import { PhIcon } from "../primitives/PhIcon";
 
 export function LayerTree() {
   const [collapsed, setCollapsed] = createSignal<Record<NodeId, boolean>>({});
@@ -26,7 +27,6 @@ export function LayerTree() {
     (info) => {
       if (!info) return;
 
-      // Ensure ancestors are expanded
       setCollapsed((prev) => {
         let changed = false;
         let next: Record<NodeId, boolean> | null = null;
@@ -138,19 +138,23 @@ export function LayerTree() {
                     editorStore.enterGroup(id);
                   }
                 }}
-                style={{ "padding-left": `${depth * 14 + 6}px` }}
+                style={{ "padding-left": `${depth * 14 + 8}px` }}
                 class={`group flex h-7 cursor-pointer items-center gap-1 pr-2 text-xs transition-colors select-none ${
                   isDropTarget()
-                    ? "bg-selection/25 ring-1 ring-inset ring-selection"
+                    ? "bg-selection/20 text-text ring-1 ring-inset ring-selection"
                     : isSelected()
-                      ? "bg-selection-soft text-text"
-                      : "text-text-muted hover:bg-panel-hover hover:text-text"
+                      ? "bg-selection-soft font-medium text-text"
+                      : "text-text-secondary hover:bg-panel-hover hover:text-text"
                 }`}
               >
                 {/* Expand/Collapse toggle for groups */}
                 <Show
                   when={isGroup()}
-                  fallback={<span class="inline-block w-4 shrink-0 text-center text-[10px]">▫</span>}
+                  fallback={
+                    <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center text-text-muted/60">
+                      <span class="h-1.5 w-1.5 rounded-[1px] border border-current" />
+                    </span>
+                  }
                 >
                   <button
                     type="button"
@@ -158,31 +162,37 @@ export function LayerTree() {
                       e.stopPropagation();
                       toggleCollapse(id);
                     }}
-                    class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] text-text-muted hover:bg-panel-elevated hover:text-text"
+                    class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] text-text-muted hover:bg-control-hover hover:text-text"
                   >
-                    {isCollapsed() ? "▸" : "▾"}
+                    <PhIcon name={isCollapsed() ? "caret-right" : "caret-down"} size={11} />
                   </button>
                 </Show>
 
-                {/* Icon & Name */}
+                <Show when={isGroup()}>
+                  <PhIcon
+                    name="folder"
+                    size={13}
+                    class={isActiveIsolation() ? "text-accent" : "text-text-muted"}
+                  />
+                </Show>
+
+                {/* Name */}
                 <span
                   class={`flex-1 truncate ${isGroup() ? "font-medium" : ""} ${
-                    isActiveIsolation() ? "text-accent" : isSelected() ? "text-text" : ""
+                    isActiveIsolation() && !isRoot() ? "text-accent" : ""
                   }`}
                 >
-                  {isGroup()
-                    ? (n() as GroupNode).name
-                    : getKeyLabel(n() as KeyNode)}
+                  {isGroup() ? (n() as GroupNode).name : getKeyLabel(n() as KeyNode)}
                 </span>
 
                 {/* Active isolation indicator */}
                 <Show when={isActiveIsolation() && !isRoot()}>
-                  <span class="rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
+                  <span class="rounded bg-selection-soft px-1 text-[9px] font-semibold text-accent">
                     Active
                   </span>
                 </Show>
 
-                {/* Lock toggle (always clickable to unlock easily) */}
+                {/* Lock toggle */}
                 <Show when={!isRoot()}>
                   <button
                     type="button"
@@ -194,15 +204,18 @@ export function LayerTree() {
                           : "Lock item (prevents accidental selection/moves on canvas)"
                     }
                     onClick={(e) => toggleLock(id, e)}
-                    class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] transition-opacity ${
+                    class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] transition-opacity ${
                       isLockedSelf()
                         ? "text-warning opacity-100"
                         : isLockedEffective()
-                          ? "text-warning/50 opacity-80"
-                          : "text-text-muted opacity-0 hover:bg-panel-elevated hover:text-text group-hover:opacity-100"
+                          ? "text-warning/60 opacity-85"
+                          : "text-text-muted opacity-0 hover:bg-control-hover hover:text-text group-hover:opacity-100"
                     }`}
                   >
-                    {isLockedSelf() || isLockedEffective() ? "🔒" : "🔓"}
+                    <PhIcon
+                      name={isLockedSelf() || isLockedEffective() ? "lock" : "lock-open"}
+                      size={13}
+                    />
                   </button>
                 </Show>
               </div>
@@ -220,13 +233,15 @@ export function LayerTree() {
     );
   };
 
+  const keyCount = () => editorStore.scene().keyList.length;
+
   return (
-    <aside class="flex w-60 shrink-0 flex-col border-r border-border bg-panel">
+    <aside class="flex w-[231px] shrink-0 flex-col border-l border-border bg-layers">
       <div class="flex items-center justify-between border-b border-border px-3 py-2">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-          Layers
+        <span class="text-xs font-medium text-text-muted">Layers Browser</span>
+        <span class="text-[11px] font-medium tabular-nums text-text-muted">
+          {keyCount()} key{keyCount() === 1 ? "" : "s"}
         </span>
-        <span class="text-[10px] text-text-muted">Drag to reparent</span>
       </div>
       <div class="flex-1 overflow-y-auto py-1">
         {renderNode(editorStore.doc().rootGroupId, 0)}

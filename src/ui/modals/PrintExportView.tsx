@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { DEFAULT_CANVAS_COLOR } from "../../model/defaults";
 import { collectDescendantKeyIds } from "../../model/resolve";
 import type { GroupNode, NodeId } from "../../model/schema";
 import { drawSingleKey } from "../../render/canvas2d";
@@ -413,7 +414,7 @@ export function PrintExportView() {
   return (
     <div class="flex min-h-0 flex-1 overflow-hidden">
       {/* Left Export Controls Panel */}
-      <aside class="flex w-84 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-panel p-4">
+      <aside class="flex w-84 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-navbar p-4">
         {/* Target Group Selector */}
         <FieldWrapper label="Target Group to Print / Export">
           <Select<NodeId>
@@ -424,14 +425,14 @@ export function PrintExportView() {
         </FieldWrapper>
 
         {/* Mode Switcher */}
-        <div class="grid grid-cols-2 gap-1 rounded-md border border-border bg-canvas p-1">
+        <div class="grid h-[28px] grid-cols-2 overflow-hidden rounded-[4px] border border-border bg-control">
           <button
             type="button"
             onClick={() => setSection("print")}
-            class={`rounded py-1.5 text-xs font-medium transition-colors ${
+            class={`text-xs font-medium transition-colors ${
               section() === "print"
-                ? "bg-selection/20 text-text ring-1 ring-selection/60"
-                : "text-text-muted hover:text-text"
+                ? "bg-control-active text-control-active-fg"
+                : "text-text-muted hover:bg-control-hover hover:text-text"
             }`}
           >
             1:1 Physical Print
@@ -439,10 +440,10 @@ export function PrintExportView() {
           <button
             type="button"
             onClick={() => setSection("image")}
-            class={`rounded py-1.5 text-xs font-medium transition-colors ${
+            class={`border-l border-border text-xs font-medium transition-colors ${
               section() === "image"
-                ? "bg-selection/20 text-text ring-1 ring-selection/60"
-                : "text-text-muted hover:text-text"
+                ? "bg-control-active text-control-active-fg"
+                : "text-text-muted hover:bg-control-hover hover:text-text"
             }`}
           >
             Image Export
@@ -506,7 +507,7 @@ export function PrintExportView() {
             </div>
 
             {/* Tiling & Scale Summary */}
-            <div class="rounded-md border border-border bg-canvas p-2.5 text-[11px] text-text-muted">
+            <div class="rounded-[4px] border border-border bg-panel-elevated p-2.5 text-[11px] text-text-muted">
               <div class="flex justify-between">
                 <span>Layout Size:</span>
                 <span class="font-mono text-text">
@@ -675,7 +676,7 @@ export function PrintExportView() {
               </div>
             </div>
 
-            <div class="rounded-md border border-border bg-canvas p-2.5 text-[11px] text-text-muted">
+            <div class="rounded-[4px] border border-border bg-panel-elevated p-2.5 text-[11px] text-text-muted">
               <div class="flex justify-between">
                 <span>Output Size:</span>
                 <span class="font-mono text-text">
@@ -702,17 +703,20 @@ export function PrintExportView() {
       </aside>
 
       {/* Right Live Preview Pane */}
-      <div class="flex min-w-0 flex-1 flex-col bg-canvas">
-        <div class="flex items-center justify-between border-b border-border bg-panel/60 px-4 py-2 text-xs text-text-muted">
+      <div
+        style={{ background: editorStore.doc().canvasColor ?? DEFAULT_CANVAS_COLOR }}
+        class="flex min-w-0 flex-1 flex-col"
+      >
+        <div class="flex h-9 shrink-0 items-center justify-between border-b border-border bg-toolbar px-4 text-xs text-text-muted">
           <span>
             Live Preview —{" "}
-            <strong class="text-text">
+            <strong class="font-semibold text-text">
               {section() === "print"
                 ? `1:1 Tiled Print (${PAGE_SIZES[pageSize()].label})`
                 : `${imageFormat().toUpperCase()} Image Export`}
             </strong>
           </span>
-          <span>{exportTargetData().keys.length} keys in target group</span>
+          <span class="tabular-nums">{exportTargetData().keys.length} keys in target group</span>
         </div>
         <div ref={previewContainerRef} class="relative flex-1 overflow-hidden">
           <canvas ref={previewCanvasRef} class="block h-full w-full" />

@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { LICENSE_TEXTS, THIRD_PARTY_LICENSES } from "../../data/thirdPartyLicenses";
+import { PhIcon } from "../primitives/PhIcon";
 
 export function AboutView() {
   const [licensesOpen, setLicensesOpen] = createSignal(false);
@@ -8,14 +9,13 @@ export function AboutView() {
   >(null);
 
   return (
-    <div class="flex-1 overflow-y-auto bg-canvas p-6">
+    <div class="flex-1 overflow-y-auto bg-toolbar p-6">
       <div class="mx-auto flex max-w-3xl flex-col gap-5">
         {/* Overview Card */}
-        <section class="rounded-lg border border-border bg-panel p-5">
+        <section class="rounded-[6px] border border-border bg-panel p-5">
           <div class="flex items-center gap-2.5">
-            <span class="inline-block h-3 w-3 rounded-sm bg-selection" />
             <h1 class="text-base font-semibold text-text">Keyboard Planner</h1>
-            <span class="rounded bg-panel-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+            <span class="rounded-[4px] border border-border bg-input px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
               ai03-kb-planner • schema v1
             </span>
           </div>
@@ -29,21 +29,21 @@ export function AboutView() {
           </p>
 
           <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div class="rounded border border-border bg-canvas p-3">
+            <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
               <div class="text-xs font-semibold text-text">Exact Geometry</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
                 30-digit decimal math, rigid non-square pitch rotations, union-before-inset L-shaped
                 and stepped keys, and configurable outer/inner fillets.
               </p>
             </div>
-            <div class="rounded border border-border bg-canvas p-3">
+            <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
               <div class="text-xs font-semibold text-text">Real Clearance Checks</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
                 Unit overlap and keycap minimum-clearance detection with millimeter witness readouts
                 and live clearance alerts during Move mode.
               </p>
             </div>
-            <div class="rounded border border-border bg-canvas p-3">
+            <div class="rounded-[4px] border border-border bg-panel-elevated p-3">
               <div class="text-xs font-semibold text-text">Local-First &amp; Portable</div>
               <p class="mt-1 text-[11px] leading-snug text-text-muted">
                 Runs entirely in your browser with automatic localStorage saves, KLE JSON import,
@@ -54,7 +54,7 @@ export function AboutView() {
         </section>
 
         {/* Keyboard Shortcuts Quick Reference */}
-        <section class="rounded-lg border border-border bg-panel p-5">
+        <section class="rounded-[6px] border border-border bg-panel p-5">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Keyboard Shortcuts
           </h2>
@@ -75,8 +75,8 @@ export function AboutView() {
               ["Scroll Wheel", "Zoom toward cursor"],
               ["Drag L→R / R→L", "Enclosed / Crossing marquee"],
             ].map(([keys, desc]) => (
-              <div class="flex items-baseline justify-between gap-2 border-b border-border/50 py-1">
-                <kbd class="shrink-0 rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-accent">
+              <div class="flex items-baseline justify-between gap-2 border-b border-border/60 py-1">
+                <kbd class="shrink-0 rounded-[4px] border border-border bg-input px-1.5 py-0.5 font-mono text-[10px] text-text">
                   {keys}
                 </kbd>
                 <span class="truncate text-[11px] text-text-muted">{desc}</span>
@@ -86,7 +86,7 @@ export function AboutView() {
         </section>
 
         {/* Collapsible Third-Party Licenses Dropdown */}
-        <section class="overflow-hidden rounded-lg border border-border bg-panel">
+        <section class="overflow-hidden rounded-[6px] border border-border bg-panel">
           <button
             type="button"
             onClick={() => setLicensesOpen((o) => !o)}
@@ -99,8 +99,13 @@ export function AboutView() {
                 application
               </p>
             </div>
-            <span class="rounded border border-border bg-canvas px-2 py-1 text-xs text-text-muted">
-              {licensesOpen() ? "Hide ▴" : "Show ▾"}
+            <span class="inline-flex items-center gap-1 rounded-[4px] border border-border bg-input px-2 py-1 text-xs font-medium text-text">
+              <span>{licensesOpen() ? "Hide" : "Show"}</span>
+              <PhIcon
+                name="caret-down"
+                size={13}
+                class={`transition-transform ${licensesOpen() ? "rotate-180" : ""}`}
+              />
             </span>
           </button>
 
@@ -114,7 +119,7 @@ export function AboutView() {
                         <div class="flex items-center gap-2">
                           <span class="text-xs font-semibold text-text">{pkg.name}</span>
                           <span class="font-mono text-[10px] text-text-muted">v{pkg.version}</span>
-                          <span class="rounded bg-panel-elevated px-1.5 py-px text-[10px] text-text-muted">
+                          <span class="rounded-[4px] border border-border bg-control px-1.5 py-px text-[10px] text-text-muted">
                             {pkg.category}
                           </span>
                         </div>
@@ -125,7 +130,7 @@ export function AboutView() {
                               curr === pkg.license ? null : pkg.license,
                             )
                           }
-                          class="rounded border border-border bg-canvas px-2 py-0.5 font-mono text-[10px] text-accent hover:border-selection"
+                          class="rounded-[4px] border border-border bg-input px-2 py-0.5 font-mono text-[10px] text-accent hover:border-border-strong"
                           title="Click to view license text below"
                         >
                           {pkg.license}
@@ -160,10 +165,10 @@ export function AboutView() {
                       onClick={() =>
                         setExpandedLicenseText((curr) => (curr === lic ? null : lic))
                       }
-                      class={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors ${
+                      class={`rounded-[4px] border px-2 py-0.5 font-mono text-[11px] transition-colors ${
                         expandedLicenseText() === lic
-                          ? "border-selection bg-selection-soft text-text"
-                          : "border-border bg-canvas text-text-muted hover:text-text"
+                          ? "border-control-active bg-control-active text-control-active-fg"
+                          : "border-border bg-input text-text-muted hover:border-border-strong hover:text-text"
                       }`}
                     >
                       {lic}
@@ -173,7 +178,7 @@ export function AboutView() {
 
                 <Show when={expandedLicenseText()}>
                   {(lic) => (
-                    <pre class="mt-3 max-h-64 overflow-auto rounded border border-border bg-canvas p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-text-muted">
+                    <pre class="mt-3 max-h-64 overflow-auto rounded-[4px] border border-border bg-panel-elevated p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-text-muted">
                       {LICENSE_TEXTS[lic()]}
                     </pre>
                   )}

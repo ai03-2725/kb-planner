@@ -61,6 +61,7 @@ export const KEYTOP_PRESETS: readonly KeytopPreset[] = [
   },
 ];
 
+export const DEFAULT_CANVAS_COLOR = "#1e1e1e";
 export const DEFAULT_KEYCAP_COLOR = "#e2e6ec";
 export const DEFAULT_LEGEND_COLOR = "#1e2430";
 export const DEFAULT_LEGEND_FONT_SIZE: DecimalStr = "3.4";
@@ -76,6 +77,8 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   confirmDeleteGroup: true,
   emptyGroupBehavior: "ask",
   activeDetailsTab: "physical",
+  uiTheme: "light",
+  layersSidebarOpen: true,
   snap: {
     gridMode: "group",
     keyCorners: true,

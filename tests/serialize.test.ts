@@ -75,6 +75,21 @@ describe("serialization and validation", () => {
     expect(wrongVersion.ok).toBe(false);
   });
 
+  it("preserves optional canvasColor while remaining compatible with documents omitting it", () => {
+    const doc = createEmptyDocument("Custom Canvas");
+    doc.canvasColor = "#2c3038";
+    const parsed = deserializeDocument(serializeDocument(doc));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.canvasColor).toBe("#2c3038");
+
+    const plainDoc = createEmptyDocument("Default Canvas");
+    const parsedPlain = deserializeDocument(serializeDocument(plainDoc));
+    expect(parsedPlain.ok).toBe(true);
+    if (!parsedPlain.ok) return;
+    expect(parsedPlain.document.canvasColor).toBeUndefined();
+  });
+
   it("rejects orphan nodes and broken parent references", () => {
     const doc = createEmptyDocument();
     const orphan = createKeyNode(doc.rootGroupId, { id: "orphan-key" });

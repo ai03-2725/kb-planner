@@ -81,11 +81,11 @@ export function EditorModals() {
                 <button
                   type="button"
                   onClick={() => editorStore.addSpecialKey(preset.id)}
-                  class="flex items-center gap-3 rounded-md border border-border bg-canvas p-3 text-left transition-colors hover:border-selection hover:bg-panel-hover"
+                  class="flex items-center gap-3 rounded-[4px] border border-border bg-input p-3 text-left transition-colors hover:border-border-strong hover:bg-panel-hover"
                 >
                   <svg
                     viewBox={preview.viewBox}
-                    class="h-16 w-20 shrink-0 rounded bg-panel p-1"
+                    class="h-16 w-20 shrink-0 rounded-[4px] bg-[#1e1e1e] p-1"
                   >
                     <path
                       d={preview.unitD}
@@ -158,7 +158,7 @@ export function EditorModals() {
             >
               <div class="flex flex-col gap-3">
                 <p class="leading-relaxed text-text-muted">{info().description}</p>
-                <div class="grid grid-cols-2 gap-2 rounded border border-border bg-canvas p-2.5 font-mono text-xs">
+                <div class="grid grid-cols-2 gap-2 rounded-[4px] border border-border bg-panel p-2.5 font-mono text-xs">
                   <div>
                     <div class="font-sans text-[10px] uppercase text-text-muted">Source Pitch</div>
                     <div class="mt-0.5 text-text">{info().sourcePitch}</div>
@@ -276,7 +276,7 @@ export function EditorModals() {
                   have been deleted. Would you like to keep or remove the empty group?
                 </p>
                 <Checkbox
-                  label="Remember my choice (configurable in Settings)"
+                  label="Remember my choice (configurable in Options)"
                   checked={rememberEmptyGroup()}
                   onChange={setRememberEmptyGroup}
                 />

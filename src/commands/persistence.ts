@@ -42,6 +42,11 @@ export function loadEditorPreferences(): EditorPreferences {
     return {
       ...DEFAULT_EDITOR_PREFERENCES,
       ...parsed,
+      uiTheme: parsed.uiTheme === "dark" ? "dark" : "light",
+      layersSidebarOpen:
+        typeof parsed.layersSidebarOpen === "boolean"
+          ? parsed.layersSidebarOpen
+          : DEFAULT_EDITOR_PREFERENCES.layersSidebarOpen,
       snap: {
         ...DEFAULT_EDITOR_PREFERENCES.snap,
         ...(parsed.snap ?? {}),

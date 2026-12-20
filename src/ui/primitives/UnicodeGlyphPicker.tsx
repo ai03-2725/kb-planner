@@ -65,10 +65,10 @@ export function UnicodeGlyphPicker(props: UnicodeGlyphPickerProps) {
         disabled={props.disabled}
         title="Insert keyboard Unicode symbol"
         onClick={() => setOpen((o) => !o)}
-        class={`inline-flex h-7 w-7 items-center justify-center rounded border text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+        class={`inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border text-xs transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-control-disabled disabled:text-text-disabled ${
           open()
-            ? "border-selection bg-selection-soft text-text"
-            : "border-border bg-panel-elevated text-text-muted hover:border-border-strong hover:bg-panel-hover hover:text-text"
+            ? "border-control-active bg-control-active text-control-active-fg"
+            : "border-border bg-input text-text hover:border-border-strong hover:bg-input-hover"
         }`}
       >
         ⌘
@@ -83,7 +83,7 @@ export function UnicodeGlyphPicker(props: UnicodeGlyphPickerProps) {
               bottom: `${pos().bottom}px`,
               width: `${POPUP_WIDTH_PX}px`,
             }}
-            class="fixed z-50 rounded-lg border border-border-strong bg-panel-elevated p-2.5 shadow-2xl"
+            class="fixed z-50 rounded-[6px] border border-border-strong bg-panel-elevated p-2.5 text-text shadow-2xl"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-[11px] font-semibold text-text">Keyboard Unicode Symbols</span>
@@ -106,7 +106,7 @@ export function UnicodeGlyphPicker(props: UnicodeGlyphPickerProps) {
                               props.onSelect(item.glyph);
                               setOpen(false);
                             }}
-                            class="flex h-7 w-7 items-center justify-center rounded border border-border bg-canvas text-sm text-text transition-colors hover:border-selection hover:bg-panel-hover"
+                            class="flex h-7 w-7 items-center justify-center rounded-[4px] border border-border bg-input text-sm text-text transition-colors hover:border-border-strong hover:bg-panel-hover"
                           >
                             {item.glyph}
                           </button>
