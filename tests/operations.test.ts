@@ -3,16 +3,20 @@ import { D } from "../src/engine/decimal";
 import {
   addGroupToGroup,
   addKeyToGroup,
+  canReparentNodesToGroup,
   checkPitchMismatch,
   deleteNodes,
   duplicateNodes,
   flattenDocument,
   groupNodes,
   mirrorNodes,
+  normalizeReparentNodeIds,
   nudgeNodes,
   reparentGroupToGroup,
+  reparentNodesToGroup,
   rotateNodes,
   ungroupGroup,
+  willNodesReparentChangePitch,
 } from "../src/engine/operations";
 import { buildResolvedScene } from "../src/engine/geometry";
 import { getKeyStemWorldMm, getKeyToWorldTransform } from "../src/engine/transforms";
@@ -651,5 +655,179 @@ describe("document operations", () => {
         before.gridGeometry.effective.innerCornerRadius,
       );
     }
+  });
+
+  it("batch-reparents multiple keys and subgroups in tree order while preserving world positions and skipping items already in target", () => {
+    let doc = createEmptyDocument();
+    const gSource = addGroupToGroup(doc, doc.rootGroupId, "Source", {
+      parentOriginX: "1",
+      parentOriginY: "0.5",
+      rotationAngle: "15",
+    });
+    doc = gSource.doc;
+
+    const gNested = addGroupToGroup(doc, gSource.groupId, "Nested", {
+      parentOriginX: "0.5",
+      parentOriginY: "0.25",
+      rotationAngle: "-10",
+    });
+    doc = gNested.doc;
+
+    const kNested = addKeyToGroup(doc, gNested.groupId, { x: "0", y: "0", width: "1.25", height: "1" });
+    doc = kNested.doc;
+    const kSrc1 = addKeyToGroup(doc, gSource.groupId, { x: "2", y: "0", width: "1", height: "1", rotation: "5" });
+    doc = kSrc1.doc;
+    const kSrc2 = addKeyToGroup(doc, gSource.groupId, { x: "3", y: "0", width: "1", height: "1" });
+    doc = kSrc2.doc;
+
+    const gTarget = addGroupToGroup(doc, doc.rootGroupId, "Target", {
+      parentOriginX: "5",
+      parentOriginY: "2",
+      rotationAngle: "-20",
+    });
+    doc = gTarget.doc;
+    const kAlreadyInTarget = addKeyToGroup(doc, gTarget.groupId, { x: "0", y: "0", width: "1", height: "1" });
+    doc = kAlreadyInTarget.doc;
+
+    const stemsBefore = new Map(
+      [kNested.keyId, kSrc1.keyId, kSrc2.keyId, kAlreadyInTarget.keyId].map((id) => [
+        id,
+        getKeyStemWorldMm(doc, id),
+      ]),
+    );
+    const anglesBefore = new Map(
+      [kNested.keyId, kSrc1.keyId, kSrc2.keyId, kAlreadyInTarget.keyId].map((id) => [
+        id,
+        getKeyToWorldTransform(doc, id).angleDeg,
+      ]),
+    );
+
+    // Click order intentionally scrambled + includes root, duplicates, nested child kNested, and kAlreadyInTarget
+    const selection = [
+      doc.rootGroupId,
+      kSrc2.keyId,
+      kNested.keyId,
+      kAlreadyInTarget.keyId,
+      gNested.groupId,
+      kSrc1.keyId,
+      kSrc2.keyId,
+    ];
+
+    expect(normalizeReparentNodeIds(doc, selection)).toEqual([
+      gNested.groupId,
+      kSrc1.keyId,
+      kSrc2.keyId,
+      kAlreadyInTarget.keyId,
+    ]);
+    expect(canReparentNodesToGroup(doc, selection, gTarget.groupId)).toBe(true);
+
+    const res = reparentNodesToGroup(doc, selection, gTarget.groupId);
+    expect(res.movedIds).toEqual([gNested.groupId, kSrc1.keyId, kSrc2.keyId]);
+    expect(res.normalizedIds).toEqual([
+      gNested.groupId,
+      kSrc1.keyId,
+      kSrc2.keyId,
+      kAlreadyInTarget.keyId,
+    ]);
+
+    // kNested remained inside gNested (not flattened into gTarget)
+    expect(res.doc.nodes[kNested.keyId]?.parentId).toBe(gNested.groupId);
+    // gNested, kSrc1, kSrc2 appended in deterministic tree order after kAlreadyInTarget
+    const targetAfter = res.doc.nodes[gTarget.groupId] as GroupNode;
+    expect(targetAfter.childIds).toEqual([
+      kAlreadyInTarget.keyId,
+      gNested.groupId,
+      kSrc1.keyId,
+      kSrc2.keyId,
+    ]);
+    // Source group is now empty (left intact, not auto-deleted)
+    expect((res.doc.nodes[gSource.groupId] as GroupNode).childIds).toEqual([]);
+    expect(deserializeDocument(serializeDocument(res.doc)).ok).toBe(true);
+
+    // Exact world coordinates and rotations preserved for every key
+    for (const kid of [kNested.keyId, kSrc1.keyId, kSrc2.keyId, kAlreadyInTarget.keyId]) {
+      const stemAfter = getKeyStemWorldMm(res.doc, kid);
+      const stemBefore = stemsBefore.get(kid)!;
+      expect(stemAfter.x.minus(stemBefore.x).abs().lt(D("1e-24"))).toBe(true);
+      expect(stemAfter.y.minus(stemBefore.y).abs().lt(D("1e-24"))).toBe(true);
+      expect(
+        getKeyToWorldTransform(res.doc, kid).angleDeg.minus(anglesBefore.get(kid)!).abs().lt(D("1e-24")),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects the entire batch drop target when any selected group is the target or an ancestor of the target", () => {
+    let doc = createEmptyDocument();
+    const gOuter = addGroupToGroup(doc, doc.rootGroupId, "Outer");
+    doc = gOuter.doc;
+    const gInner = addGroupToGroup(doc, gOuter.groupId, "Inner");
+    doc = gInner.doc;
+    const kLoose = addKeyToGroup(doc, doc.rootGroupId, { x: "0", y: "0" });
+    doc = kLoose.doc;
+
+    // Mixed selection: kLoose would be valid on its own, but gOuter cannot move into gOuter or gInner
+    expect(canReparentNodesToGroup(doc, [kLoose.keyId, gOuter.groupId], gOuter.groupId)).toBe(false);
+    expect(canReparentNodesToGroup(doc, [kLoose.keyId, gOuter.groupId], gInner.groupId)).toBe(false);
+    expect(() => reparentNodesToGroup(doc, [kLoose.keyId, gOuter.groupId], gInner.groupId)).toThrow();
+
+    // All items already in target -> cannot reparent (no-op)
+    expect(canReparentNodesToGroup(doc, [kLoose.keyId, gOuter.groupId], doc.rootGroupId)).toBe(false);
+    // Dropping on a non-group (key) -> invalid
+    expect(canReparentNodesToGroup(doc, [gOuter.groupId], kLoose.keyId)).toBe(false);
+  });
+
+  it("detects multi-source pitch mismatches and converts all affected keys accurately in one batch reparent", () => {
+    let doc = createEmptyDocument();
+    const gChoc = addGroupToGroup(doc, doc.rootGroupId, "Choc", {
+      geometry: { pitchX: "18", pitchY: "17" },
+    });
+    doc = gChoc.doc;
+    const kChoc = addKeyToGroup(doc, gChoc.groupId, { x: "1", y: "0", width: "2", height: "1" });
+    doc = kChoc.doc;
+
+    const gMetric = addGroupToGroup(doc, doc.rootGroupId, "Metric19", {
+      geometry: { pitchX: "19", pitchY: "19" },
+    });
+    doc = gMetric.doc;
+    const kMetric = addKeyToGroup(doc, gMetric.groupId, { x: "0", y: "2", width: "1.5", height: "1" });
+    doc = kMetric.doc;
+
+    const kRoot = addKeyToGroup(doc, doc.rootGroupId, { x: "0", y: "0", width: "1", height: "1" });
+    doc = kRoot.doc;
+
+    // Moving Choc key + Metric19 key + already-in-root key into root (19.05 x 19.05)
+    const ids = [kChoc.keyId, kMetric.keyId, kRoot.keyId];
+    const pitchInfo = willNodesReparentChangePitch(doc, ids, doc.rootGroupId);
+    expect(pitchInfo.mismatch).toBe(true);
+    expect(pitchInfo.affectedCount).toBe(2);
+    expect(pitchInfo.sourcePitches).toEqual([
+      { pitchX: "18", pitchY: "17" },
+      { pitchX: "19", pitchY: "19" },
+    ]);
+    expect(pitchInfo.targetPitchX).toBe("19.05");
+    expect(pitchInfo.targetPitchY).toBe("19.05");
+
+    const chocStemBefore = getKeyStemWorldMm(doc, kChoc.keyId);
+    const metricStemBefore = getKeyStemWorldMm(doc, kMetric.keyId);
+
+    const res = reparentNodesToGroup(doc, ids, doc.rootGroupId);
+    expect(res.movedIds).toEqual([kChoc.keyId, kMetric.keyId]);
+
+    const chocAfter = res.doc.nodes[kChoc.keyId] as KeyNode;
+    const metricAfter = res.doc.nodes[kMetric.keyId] as KeyNode;
+
+    // Physical sizes preserved: 2*18=36mm, 1*17=17mm, 1.5*19=28.5mm, 1*19=19mm
+    expect(D(chocAfter.width).times(D("19.05")).minus(D("36")).abs().lt(D("1e-24"))).toBe(true);
+    expect(D(chocAfter.height).times(D("19.05")).minus(D("17")).abs().lt(D("1e-24"))).toBe(true);
+    expect(D(metricAfter.width).times(D("19.05")).minus(D("28.5")).abs().lt(D("1e-24"))).toBe(true);
+    expect(D(metricAfter.height).times(D("19.05")).minus(D("19")).abs().lt(D("1e-24"))).toBe(true);
+
+    // Exact world stem centers preserved
+    const chocStemAfter = getKeyStemWorldMm(res.doc, kChoc.keyId);
+    const metricStemAfter = getKeyStemWorldMm(res.doc, kMetric.keyId);
+    expect(chocStemAfter.x.minus(chocStemBefore.x).abs().lt(D("1e-24"))).toBe(true);
+    expect(chocStemAfter.y.minus(chocStemBefore.y).abs().lt(D("1e-24"))).toBe(true);
+    expect(metricStemAfter.x.minus(metricStemBefore.x).abs().lt(D("1e-24"))).toBe(true);
+    expect(metricStemAfter.y.minus(metricStemBefore.y).abs().lt(D("1e-24"))).toBe(true);
   });
 });

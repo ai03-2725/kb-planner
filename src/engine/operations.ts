@@ -56,6 +56,14 @@ export interface PitchMismatchInfo {
   targetPitchY: DecimalStr;
 }
 
+export interface MultiPitchMismatchInfo {
+  mismatch: boolean;
+  affectedCount: number;
+  sourcePitches: Array<{ pitchX: DecimalStr; pitchY: DecimalStr }>;
+  targetPitchX: DecimalStr;
+  targetPitchY: DecimalStr;
+}
+
 /**
  * Checks whether moving items from `sourceGroupId` to `targetGroupId`
  * crosses a keypitch boundary that requires unit conversion.
@@ -115,6 +123,151 @@ export function willNodeReparentChangePitch(
     sourcePitchY: srcGeom.pitchY,
     targetPitchX: newPitchX,
     targetPitchY: newPitchY,
+  };
+}
+
+/**
+ * Normalizes a list of node IDs for batch reparenting:
+ * 1. Filters out missing nodes and the root group (`parentId === null`) first.
+ * 2. Prunes any node whose ancestor is also in the filtered set so nested groups move intact.
+ * 3. Orders the remaining top-level IDs in deterministic document tree order (DFS `childIds`).
+ */
+export function normalizeReparentNodeIds(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+): NodeId[] {
+  const validSet = new Set<NodeId>();
+  for (const id of nodeIds) {
+    const node = doc.nodes[id];
+    if (node && node.parentId !== null) {
+      validSet.add(id);
+    }
+  }
+  if (validSet.size === 0) return [];
+
+  const topLevelSet = new Set<NodeId>();
+  for (const id of validSet) {
+    let p = doc.nodes[id]!.parentId;
+    let hasSelectedAncestor = false;
+    while (p !== null) {
+      if (validSet.has(p)) {
+        hasSelectedAncestor = true;
+        break;
+      }
+      p = doc.nodes[p]?.parentId ?? null;
+    }
+    if (!hasSelectedAncestor) {
+      topLevelSet.add(id);
+    }
+  }
+
+  const ordered: NodeId[] = [];
+  const visit = (groupId: NodeId) => {
+    const grp = doc.nodes[groupId];
+    if (!grp || grp.type !== "group") return;
+    for (const cid of grp.childIds) {
+      if (topLevelSet.has(cid)) {
+        ordered.push(cid);
+        // Descendants of a selected group were pruned, so do not recurse into it
+        continue;
+      }
+      const child = doc.nodes[cid];
+      if (child && child.type === "group") {
+        visit(cid);
+      }
+    }
+  };
+  visit(doc.rootGroupId);
+  return ordered;
+}
+
+/**
+ * Validates whether the given set of nodes can be reparented into `targetGroupId`.
+ * Rejects the entire drop target (all-or-nothing) if any normalized node is `targetGroupId`
+ * or an ancestor of `targetGroupId`, or if no node would actually change parent.
+ */
+export function canReparentNodesToGroup(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  targetGroupId: NodeId,
+): boolean {
+  const target = doc.nodes[targetGroupId];
+  if (!target || target.type !== "group") return false;
+
+  const normalized = normalizeReparentNodeIds(doc, nodeIds);
+  if (normalized.length === 0) return false;
+
+  for (const id of normalized) {
+    if (isDescendantOrSelf(doc, targetGroupId, id)) {
+      return false;
+    }
+  }
+
+  return normalized.some((id) => doc.nodes[id]!.parentId !== targetGroupId);
+}
+
+/**
+ * Checks whether batch-reparenting `nodeIds` into `targetGroupId` will trigger
+ * pitch conversion on any movable node, collecting all unique differing source pitches.
+ */
+export function willNodesReparentChangePitch(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  targetGroupId: NodeId,
+): MultiPitchMismatchInfo {
+  const target = doc.nodes[targetGroupId];
+  if (!target || target.type !== "group") {
+    return {
+      mismatch: false,
+      affectedCount: 0,
+      sourcePitches: [],
+      targetPitchX: "19.05",
+      targetPitchY: "19.05",
+    };
+  }
+  const tgtGeom = resolveGridGeometry(doc, targetGroupId).effective;
+  if (!canReparentNodesToGroup(doc, nodeIds, targetGroupId)) {
+    return {
+      mismatch: false,
+      affectedCount: 0,
+      sourcePitches: [],
+      targetPitchX: tgtGeom.pitchX,
+      targetPitchY: tgtGeom.pitchY,
+    };
+  }
+
+  const normalized = normalizeReparentNodeIds(doc, nodeIds);
+  const seenSourceKeys = new Set<string>();
+  const sourcePitches: Array<{ pitchX: DecimalStr; pitchY: DecimalStr }> = [];
+  let affectedCount = 0;
+  let lastTargetPitchX = tgtGeom.pitchX;
+  let lastTargetPitchY = tgtGeom.pitchY;
+
+  for (const id of normalized) {
+    const node = doc.nodes[id];
+    if (!node || node.parentId === targetGroupId) continue;
+    const info = willNodeReparentChangePitch(doc, id, targetGroupId);
+    if (info.mismatch) {
+      affectedCount += 1;
+      lastTargetPitchX = info.targetPitchX;
+      lastTargetPitchY = info.targetPitchY;
+      const key = `${D(info.sourcePitchX).toString()}×${D(info.sourcePitchY).toString()}`;
+      if (!seenSourceKeys.has(key)) {
+        seenSourceKeys.add(key);
+        sourcePitches.push({
+          pitchX: info.sourcePitchX,
+          pitchY: info.sourcePitchY,
+        });
+      }
+    }
+  }
+
+  return {
+    mismatch: affectedCount > 0,
+    affectedCount,
+    sourcePitches,
+    targetPitchX: affectedCount === 1 ? lastTargetPitchX : tgtGeom.pitchX,
+    targetPitchY: affectedCount === 1 ? lastTargetPitchY : tgtGeom.pitchY,
   };
 }
 
@@ -438,22 +591,14 @@ export function groupNodes(
   return { doc: next, groupId: newGroup.id };
 }
 
-/**
- * Reparents a single key into `targetGroupId`, preserving its exact world stem center,
- * world rotation, and physical mm dimensions (converting U values at full Decimal precision
- * when crossing groups with differing keypitches).
- */
-export function reparentKeyToGroup(
+function reparentKeyInPlace(
   doc: KeyboardDocument,
   keyId: NodeId,
   targetGroupId: NodeId,
   insertIndex?: number,
-): KeyboardDocument {
-  const key = doc.nodes[keyId];
-  const target = doc.nodes[targetGroupId];
-  if (!key || key.type !== "key") throw new Error(`Key ${keyId} not found`);
-  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
-  if (key.parentId === targetGroupId) return doc;
+): void {
+  const key = doc.nodes[keyId] as KeyNode;
+  if (key.parentId === targetGroupId) return;
 
   const srcGeom = resolveGridGeometry(doc, key.parentId).effective;
   const tgtGeom = resolveGridGeometry(doc, targetGroupId).effective;
@@ -483,35 +628,53 @@ export function reparentKeyToGroup(
   const newY = newCenterYU.minus(newHeight.times(HALF));
   const newRotation = normalizeAngleDeg(keyToWorld.angleDeg.minus(targetToWorld.angleDeg));
 
-  const next = cloneDocument(doc);
-  const oldParent = next.nodes[key.parentId] as GroupNode;
+  const oldParent = doc.nodes[key.parentId] as GroupNode;
   oldParent.childIds = oldParent.childIds.filter((id) => id !== keyId);
 
-  const nextTarget = next.nodes[targetGroupId] as GroupNode;
+  const nextTarget = doc.nodes[targetGroupId] as GroupNode;
   if (insertIndex !== undefined && insertIndex >= 0 && insertIndex <= nextTarget.childIds.length) {
     nextTarget.childIds.splice(insertIndex, 0, keyId);
   } else {
     nextTarget.childIds.push(keyId);
   }
 
-  const nextKey = next.nodes[keyId] as KeyNode;
-  nextKey.parentId = targetGroupId;
-  nextKey.x = toDecimalStr(newX);
-  nextKey.y = toDecimalStr(newY);
-  nextKey.width = toDecimalStr(newWidth);
-  nextKey.height = toDecimalStr(newHeight);
-  nextKey.rotation = toDecimalStr(newRotation);
+  key.parentId = targetGroupId;
+  key.x = toDecimalStr(newX);
+  key.y = toDecimalStr(newY);
+  key.width = toDecimalStr(newWidth);
+  key.height = toDecimalStr(newHeight);
+  key.rotation = toDecimalStr(newRotation);
 
-  if (nextKey.secondary && !samePitch) {
-    nextKey.secondary = {
-      ...nextKey.secondary,
-      width: toDecimalStr(D(nextKey.secondary.width).times(spx).div(tpx)),
-      height: toDecimalStr(D(nextKey.secondary.height).times(spy).div(tpy)),
-      offsetX: toDecimalStr(D(nextKey.secondary.offsetX).times(spx).div(tpx)),
-      offsetY: toDecimalStr(D(nextKey.secondary.offsetY).times(spy).div(tpy)),
+  if (key.secondary && !samePitch) {
+    key.secondary = {
+      ...key.secondary,
+      width: toDecimalStr(D(key.secondary.width).times(spx).div(tpx)),
+      height: toDecimalStr(D(key.secondary.height).times(spy).div(tpy)),
+      offsetX: toDecimalStr(D(key.secondary.offsetX).times(spx).div(tpx)),
+      offsetY: toDecimalStr(D(key.secondary.offsetY).times(spy).div(tpy)),
     };
   }
+}
 
+/**
+ * Reparents a single key into `targetGroupId`, preserving its exact world stem center,
+ * world rotation, and physical mm dimensions (converting U values at full Decimal precision
+ * when crossing groups with differing keypitches).
+ */
+export function reparentKeyToGroup(
+  doc: KeyboardDocument,
+  keyId: NodeId,
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): KeyboardDocument {
+  const key = doc.nodes[keyId];
+  const target = doc.nodes[targetGroupId];
+  if (!key || key.type !== "key") throw new Error(`Key ${keyId} not found`);
+  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
+  if (key.parentId === targetGroupId) return doc;
+
+  const next = cloneDocument(doc);
+  reparentKeyInPlace(next, keyId, targetGroupId, insertIndex);
   return next;
 }
 
@@ -574,25 +737,14 @@ function scaleSubtreeForInheritedPitchChange(
   }
 }
 
-/**
- * Reparents a non-root subgroup into `targetGroupId`, preserving the exact world
- * position and rotation of the subgroup and all of its descendants.
- */
-export function reparentGroupToGroup(
+function reparentGroupInPlace(
   doc: KeyboardDocument,
   groupId: NodeId,
   targetGroupId: NodeId,
   insertIndex?: number,
-): KeyboardDocument {
-  const grp = doc.nodes[groupId];
-  const target = doc.nodes[targetGroupId];
-  if (!grp || grp.type !== "group") throw new Error(`Group ${groupId} not found`);
-  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
-  if (grp.parentId === null) throw new Error("Cannot reparent root group");
-  if (grp.parentId === targetGroupId) return doc;
-  if (isDescendantOrSelf(doc, targetGroupId, groupId)) {
-    throw new Error("Cannot reparent a group into itself or one of its descendants");
-  }
+): void {
+  const grp = doc.nodes[groupId] as GroupNode;
+  if (grp.parentId === null || grp.parentId === targetGroupId) return;
 
   const groupToWorld = getGroupToWorldTransform(doc, groupId);
   const targetToWorld = getGroupToWorldTransform(doc, targetGroupId);
@@ -620,29 +772,50 @@ export function reparentGroupToGroup(
     y: transformedRotOrigin.y.minus(rotOriginMm.y),
   };
 
-  const next = cloneDocument(doc);
-  const oldParent = next.nodes[grp.parentId] as GroupNode;
+  const oldParent = doc.nodes[grp.parentId] as GroupNode;
   oldParent.childIds = oldParent.childIds.filter((id) => id !== groupId);
 
-  const nextTarget = next.nodes[targetGroupId] as GroupNode;
+  const nextTarget = doc.nodes[targetGroupId] as GroupNode;
   if (insertIndex !== undefined && insertIndex >= 0 && insertIndex <= nextTarget.childIds.length) {
     nextTarget.childIds.splice(insertIndex, 0, groupId);
   } else {
     nextTarget.childIds.push(groupId);
   }
 
-  const nextGrp = next.nodes[groupId] as GroupNode;
-  nextGrp.parentId = targetGroupId;
-  nextGrp.parentOriginX = toDecimalStr(parentOriginMm.x.div(tpx));
-  nextGrp.parentOriginY = toDecimalStr(parentOriginMm.y.div(tpy));
-  nextGrp.rotationAngle = toDecimalStr(newLocalToParent.angleDeg);
+  grp.parentId = targetGroupId;
+  grp.parentOriginX = toDecimalStr(parentOriginMm.x.div(tpx));
+  grp.parentOriginY = toDecimalStr(parentOriginMm.y.div(tpy));
+  grp.rotationAngle = toDecimalStr(newLocalToParent.angleDeg);
 
   // If the subgroup inherited pitch from its old parent and target has a different pitch,
   // convert descendant U coordinates so physical mm positions & sizes stay invariant.
   if (!oldGpx.equals(newGpx) || !oldGpy.equals(newGpy)) {
-    scaleSubtreeForInheritedPitchChange(next, groupId, oldGpx, oldGpy, newGpx, newGpy);
+    scaleSubtreeForInheritedPitchChange(doc, groupId, oldGpx, oldGpy, newGpx, newGpy);
+  }
+}
+
+/**
+ * Reparents a non-root subgroup into `targetGroupId`, preserving the exact world
+ * position and rotation of the subgroup and all of its descendants.
+ */
+export function reparentGroupToGroup(
+  doc: KeyboardDocument,
+  groupId: NodeId,
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): KeyboardDocument {
+  const grp = doc.nodes[groupId];
+  const target = doc.nodes[targetGroupId];
+  if (!grp || grp.type !== "group") throw new Error(`Group ${groupId} not found`);
+  if (!target || target.type !== "group") throw new Error(`Target group ${targetGroupId} not found`);
+  if (grp.parentId === null) throw new Error("Cannot reparent root group");
+  if (grp.parentId === targetGroupId) return doc;
+  if (isDescendantOrSelf(doc, targetGroupId, groupId)) {
+    throw new Error("Cannot reparent a group into itself or one of its descendants");
   }
 
+  const next = cloneDocument(doc);
+  reparentGroupInPlace(next, groupId, targetGroupId, insertIndex);
   return next;
 }
 
@@ -661,6 +834,57 @@ export function reparentNodeToGroup(
     return reparentKeyToGroup(doc, nodeId, targetGroupId, insertIndex);
   }
   return reparentGroupToGroup(doc, nodeId, targetGroupId, insertIndex);
+}
+
+/**
+ * Atomically reparents one or more nodes (keys and/or subgroups) into `targetGroupId`.
+ * - Filters out root/missing nodes and prunes descendants whose ancestor is also selected.
+ * - Rejects the entire operation if any normalized node is `targetGroupId` or an ancestor of it.
+ * - Skips nodes that are already direct children of `targetGroupId` while moving the rest.
+ * - Preserves deterministic document tree order and performs a single document clone.
+ */
+export function reparentNodesToGroup(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  targetGroupId: NodeId,
+  insertIndex?: number,
+): { doc: KeyboardDocument; movedIds: NodeId[]; normalizedIds: NodeId[] } {
+  const target = doc.nodes[targetGroupId];
+  if (!target || target.type !== "group") {
+    throw new Error(`Target group ${targetGroupId} not found`);
+  }
+
+  const normalizedIds = normalizeReparentNodeIds(doc, nodeIds);
+  if (normalizedIds.length === 0) {
+    return { doc, movedIds: [], normalizedIds: [] };
+  }
+
+  for (const id of normalizedIds) {
+    if (isDescendantOrSelf(doc, targetGroupId, id)) {
+      throw new Error("Cannot reparent a group into itself or one of its descendants");
+    }
+  }
+
+  const movableIds = normalizedIds.filter((id) => doc.nodes[id]!.parentId !== targetGroupId);
+  if (movableIds.length === 0) {
+    return { doc, movedIds: [], normalizedIds };
+  }
+
+  const next = cloneDocument(doc);
+  let offset = 0;
+  for (const id of movableIds) {
+    const node = next.nodes[id];
+    if (!node) continue;
+    const idx = insertIndex !== undefined ? insertIndex + offset : undefined;
+    if (node.type === "key") {
+      reparentKeyInPlace(next, id, targetGroupId, idx);
+    } else {
+      reparentGroupInPlace(next, id, targetGroupId, idx);
+    }
+    offset += 1;
+  }
+
+  return { doc: next, movedIds: movableIds, normalizedIds };
 }
 
 /**

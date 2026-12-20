@@ -26,6 +26,7 @@ import { buildResolvedScene, mergeAabbs } from "../engine/geometry";
 import {
   addGroupToGroup,
   addKeyToGroup,
+  canReparentNodesToGroup,
   checkPitchMismatch,
   cloneDocument,
   deleteNodes,
@@ -34,11 +35,12 @@ import {
   groupNodes,
   isNodeEffectivelyLocked,
   mirrorNodes,
+  normalizeReparentNodeIds,
   nudgeNodes,
-  reparentNodeToGroup,
+  reparentNodesToGroup,
   rotateNodes,
   ungroupGroup,
-  willNodeReparentChangePitch,
+  willNodesReparentChangePitch,
 } from "../engine/operations";
 import {
   createEmptyDocument,
@@ -642,29 +644,44 @@ function createEditorStore() {
     requestDeleteNodes(validSelectedIds());
   };
 
-  const requestReparentNode = (nodeId: NodeId, targetGroupId: NodeId, insertIndex?: number) => {
+  const requestReparentNodes = (
+    nodeIds: readonly NodeId[],
+    targetGroupId: NodeId,
+    insertIndex?: number,
+  ) => {
     const d = doc();
-    const node = d.nodes[nodeId];
-    if (!node || node.parentId === null || node.parentId === targetGroupId) return;
+    if (!canReparentNodesToGroup(d, nodeIds, targetGroupId)) return;
+
+    const normalized = normalizeReparentNodeIds(d, nodeIds);
+    const movableCount = normalized.filter((id) => d.nodes[id]?.parentId !== targetGroupId).length;
+    if (movableCount === 0) return;
 
     const doMove = () => {
       try {
-        const nextDoc = reparentNodeToGroup(doc(), nodeId, targetGroupId, insertIndex);
-        commitDoc(nextDoc, "Reparent item");
-        selectNodes([nodeId]);
+        const res = reparentNodesToGroup(doc(), normalized, targetGroupId, insertIndex);
+        if (res.movedIds.length === 0) return;
+        const label =
+          res.movedIds.length === 1
+            ? "Reparent item"
+            : `Reparent ${res.movedIds.length} items`;
+        commitDoc(res.doc, label);
+        selectNodes(res.normalizedIds);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : "Cannot move item there");
+        showToast(err instanceof Error ? err.message : "Cannot move items there");
       }
     };
 
-    const pitchCheck = willNodeReparentChangePitch(d, nodeId, targetGroupId);
+    const pitchCheck = willNodesReparentChangePitch(d, normalized, targetGroupId);
     if (pitchCheck.mismatch) {
+      const sourcePitch = pitchCheck.sourcePitches
+        .map((p) => `${p.pitchX} × ${p.pitchY} mm`)
+        .join(", ");
+      const itemNoun = movableCount === 1 ? "this item" : "these items";
       setPendingModal({
         type: "pitch-conversion",
         title: "Move Across Differing Keypitches?",
-        description:
-          "The destination group uses a different keypitch. Moving this item will convert affected key sizes and positions into equivalent U values in the target pitch.",
-        sourcePitch: `${pitchCheck.sourcePitchX} × ${pitchCheck.sourcePitchY} mm`,
+        description: `The destination group uses a different keypitch. Moving ${itemNoun} will convert affected key sizes and positions into equivalent U values in the target pitch.`,
+        sourcePitch,
         targetPitch: `${pitchCheck.targetPitchX} × ${pitchCheck.targetPitchY} mm`,
         onConfirm: () => {
           setPendingModal(null);
@@ -675,6 +692,10 @@ function createEditorStore() {
     }
 
     doMove();
+  };
+
+  const requestReparentNode = (nodeId: NodeId, targetGroupId: NodeId, insertIndex?: number) => {
+    requestReparentNodes([nodeId], targetGroupId, insertIndex);
   };
 
   const nudgeSelected = (dxU: DecimalStr, dyU: DecimalStr) => {
@@ -1091,6 +1112,7 @@ function createEditorStore() {
     requestDeleteNodes,
     executeDeleteNodes,
     requestReparentNode,
+    requestReparentNodes,
     nudgeSelected,
     rotateSelected,
     mirrorSelected,

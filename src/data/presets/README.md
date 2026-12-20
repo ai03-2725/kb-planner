@@ -34,4 +34,4 @@ Presets listed in the **New Project** modal live in this directory and are lazy-
    - For the sake of identification, name the PR `[New Template] The name of the keyboard/layout`.
 
 ## Notes
-- While I do not forsee it happening in the near future, an extreme amount of presets may end up weighing the app down or downgrading user experience; if such a situation occurs, ai03 reserves the right to prune preset layouts as necessary for the function and progress of the app.  
+- While I do not foresee it happening in the near future, an extreme amount of presets may end up weighing the app down or downgrading user experience; if such a situation occurs, ai03 reserves the right to prune preset layouts as necessary for the function and progress of the app.  

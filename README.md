@@ -30,3 +30,10 @@ With group nesting, per-group keypitch, free move with auto-snap, and real-time 
 ## Contributing and extending
 - The app is currently in heavy development; changes might not be able to be merged at this time.
 - For suggesting new preset layouts, see the [presets readme](./src/data/presets/README.md).
+
+## Disclaimer
+- The app is nearly entirely vibe-coded, but is done with excruciating attention to detail, manually drafted UI where applicable, and very exacting functionality spec.  
+  I want a capable key layout editor, but don't have the time or energy to write one manually over spending time on actually making the keyboards themselves.  
+- The app requires a reasonably large screen (i.e. a laptop or large tablet) for comfortable use - there's simply no elegant way to have this many editor controls on a mobile viewport with infinitely nested popup menus or whatnot.  
+  The bare minimum I'd recommend using this on is a mini tablet with a mouse and keyboard connected.  
+  Mobile/tiny-screen support is not planned for the foreseeable future.  

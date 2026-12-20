@@ -1,5 +1,9 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { formatDecimalForDisplay } from "../../engine/decimal";
+import {
+  canReparentNodesToGroup,
+  normalizeReparentNodeIds,
+} from "../../engine/operations";
 import { getAncestorChain } from "../../model/resolve";
 import type { GroupNode, KeyNode, NodeId } from "../../model/schema";
 import { editorStore } from "../../state/editorStore";
@@ -7,7 +11,7 @@ import { PhIcon } from "../primitives/PhIcon";
 
 export function LayerTree() {
   const [collapsed, setCollapsed] = createSignal<Record<NodeId, boolean>>({});
-  const [draggedId, setDraggedId] = createSignal<NodeId | null>(null);
+  const [draggedIds, setDraggedIds] = createSignal<NodeId[]>([]);
   const [dropTargetId, setDropTargetId] = createSignal<NodeId | null>(null);
   const rowRefs = new Map<NodeId, HTMLDivElement>();
 
@@ -84,6 +88,7 @@ export function LayerTree() {
     const isActiveIsolation = () => editorStore.activeGroupId() === id;
     const isLockedSelf = () => Boolean(node()?.locked);
     const isLockedEffective = () => editorStore.isNodeEffectivelyLocked(id);
+    const isDragged = () => draggedIds().includes(id);
     const isDropTarget = () => dropTargetId() === id;
 
     return (
@@ -94,37 +99,61 @@ export function LayerTree() {
           const isCollapsed = () => Boolean(collapsed()[id]);
 
           return (
-            <div>
+            <div class={isDragged() ? "opacity-50" : undefined}>
               <div
                 ref={(el) => rowRefs.set(id, el)}
                 draggable={isRoot() ? "false" : "true"}
                 onDragStart={(e) => {
                   if (isRoot()) return;
-                  setDraggedId(id);
-                  e.dataTransfer?.setData("text/plain", id);
+                  const doc = editorStore.doc();
+                  const sel = editorStore.selectedIds();
+                  const rawIds = sel.includes(id) ? sel : [id];
+                  const normalized = normalizeReparentNodeIds(doc, rawIds);
+                  if (normalized.length === 0) return;
+
+                  setDraggedIds(normalized);
+                  if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", normalized.join(","));
+                    if (normalized.length > 1) {
+                      const ghost = document.createElement("div");
+                      ghost.textContent = `Moving ${normalized.length} items`;
+                      ghost.className =
+                        "pointer-events-none fixed -top-[9999px] -left-[9999px] rounded-[4px] border border-selection bg-panel px-2.5 py-1 text-xs font-medium text-text shadow-md";
+                      document.body.appendChild(ghost);
+                      e.dataTransfer.setDragImage(ghost, 12, 12);
+                      requestAnimationFrame(() => ghost.remove());
+                    }
+                  }
                 }}
                 onDragEnd={() => {
-                  setDraggedId(null);
+                  setDraggedIds([]);
                   setDropTargetId(null);
                 }}
                 onDragOver={(e) => {
-                  if (!isGroup()) return;
-                  const src = draggedId();
-                  if (!src || src === id) return;
+                  const src = draggedIds();
+                  if (src.length === 0 || !isGroup()) return;
+                  if (!canReparentNodesToGroup(editorStore.doc(), src, id)) return;
                   e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
                   setDropTargetId(id);
                 }}
-                onDragLeave={() => {
-                  if (dropTargetId() === id) setDropTargetId(null);
+                onDragLeave={(e) => {
+                  if (
+                    dropTargetId() === id &&
+                    !e.currentTarget.contains(e.relatedTarget as Node | null)
+                  ) {
+                    setDropTargetId(null);
+                  }
                 }}
                 onDrop={(e) => {
-                  e.preventDefault();
-                  const src = draggedId();
-                  setDraggedId(null);
+                  const src = draggedIds();
+                  setDraggedIds([]);
                   setDropTargetId(null);
-                  if (src && isGroup() && src !== id) {
-                    editorStore.requestReparentNode(src, id);
-                  }
+                  if (src.length === 0 || !isGroup()) return;
+                  if (!canReparentNodesToGroup(editorStore.doc(), src, id)) return;
+                  e.preventDefault();
+                  editorStore.requestReparentNodes(src, id);
                 }}
                 onClick={(e) => {
                   if (e.shiftKey || e.metaKey || e.ctrlKey) {
