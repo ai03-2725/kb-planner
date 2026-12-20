@@ -18,6 +18,7 @@ export interface RasterExportOptions {
   paddingMm: number;
   wireframe?: boolean;
   quality?: number; // 0..1 for jpg/webp/avif
+  excludeIgnoredForManufacturing?: boolean;
 }
 
 const BASE_PX_PER_MM = 4;
@@ -25,9 +26,23 @@ const BASE_PX_PER_MM = 4;
 export function computeRasterDimensions(
   doc: KeyboardDocument,
   scene: ResolvedScene,
-  opts: Pick<RasterExportOptions, "targetGroupId" | "scale" | "customWidthPx" | "paddingMm" | "wireframe">,
+  opts: Pick<
+    RasterExportOptions,
+    | "targetGroupId"
+    | "scale"
+    | "customWidthPx"
+    | "paddingMm"
+    | "wireframe"
+    | "excludeIgnoredForManufacturing"
+  >,
 ): { widthPx: number; heightPx: number; pxPerMm: number; widthMm: number; heightMm: number } {
-  const { boundsMm } = collectExportKeys(doc, scene, opts.targetGroupId, Boolean(opts.wireframe));
+  const { boundsMm } = collectExportKeys(
+    doc,
+    scene,
+    opts.targetGroupId,
+    Boolean(opts.wireframe),
+    Boolean(opts.excludeIgnoredForManufacturing),
+  );
   const pad = Math.max(0, opts.paddingMm);
   const widthMm = Math.max(1, boundsMm.maxX - boundsMm.minX + pad * 2);
   const heightMm = Math.max(1, boundsMm.maxY - boundsMm.minY + pad * 2);
@@ -61,6 +76,7 @@ export async function exportRasterImage(
     scene,
     opts.targetGroupId,
     Boolean(opts.wireframe),
+    Boolean(opts.excludeIgnoredForManufacturing),
   );
 
   // Ensure all referenced curated fonts are loaded before rasterizing

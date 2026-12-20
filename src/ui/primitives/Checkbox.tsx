@@ -31,7 +31,7 @@ export function Checkbox(props: CheckboxProps) {
         checked={props.checked}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
-        class="h-3.5 w-3.5 rounded-[3px] border-border bg-input accent-control-active"
+        class="h-3.5 w-3.5 shrink-0 rounded-[3px] border-border bg-input accent-control-active"
       />
       <span>{props.label}</span>
     </label>

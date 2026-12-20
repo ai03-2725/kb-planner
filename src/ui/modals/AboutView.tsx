@@ -24,8 +24,8 @@ export function AboutView() {
           </div>
 
           <p class="mt-3 text-xs leading-relaxed text-text-muted">
-            Keyboard Planner is a modern keyboard layout design suite with designers in mind, incorporating all the features I wished I had for the past decade. <br/>
-            With group nesting, per-group keypitch, free move with auto-snap, and real-time keycap clearance checks, Keyboard Planner allows you to quickly fit together numerous keys without strain - and then lets you to break free from the grid for layouts the world has yet to see.
+            Keyboard Planner is a modern keyboard layout design suite with designers in mind, incorporating the features I wished I had for the past decade. <br/>
+            With group nesting, per-group keypitch, free move with auto-snap, and real-time keycap clearance checks, Keyboard Planner allows you to quickly fit together numerous keys without strain - then lets you to break free from the grid for layouts the world has yet to see.
           </p>
 
           <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">

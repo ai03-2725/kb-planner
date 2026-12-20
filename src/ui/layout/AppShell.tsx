@@ -3,7 +3,8 @@ import { editorStore, type GlobalTab } from "../../state/editorStore";
 import { registerGlobalShortcuts } from "../../state/shortcuts";
 import { AboutView } from "../modals/AboutView";
 import { EditorModals } from "../modals/EditorModals";
-import { PrintExportView } from "../modals/PrintExportView";
+import { ImageExportView } from "../modals/ImageExportView";
+import { PrintView } from "../modals/PrintView";
 import { PhIcon, type PhIconName } from "../primitives/PhIcon";
 import { CanvasViewport } from "./CanvasViewport";
 import { DetailsPane } from "./DetailsPane";
@@ -45,10 +46,16 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
     icon: "wrench",
   },
   {
-    id: "export",
-    label: "Print / Image Export",
-    description: "Print 1:1 for testing, export images for showcasing",
+    id: "print",
+    label: "Print",
+    description: "Print 1:1 true-scale PDFs and sheets for physical testing",
     icon: "printer",
+  },
+  {
+    id: "image-export",
+    label: "Image Export",
+    description: "Export raster or vector SVG images for showcasing",
+    icon: "image",
   },
 ];
 
@@ -245,9 +252,14 @@ export function AppShell() {
         <DetailsPane />
       </Show>
 
-      {/* Print / Image Export Workspace */}
-      <Show when={editorStore.activeGlobalTab() === "export"}>
-        <PrintExportView />
+      {/* 1:1 Print Workspace */}
+      <Show when={editorStore.activeGlobalTab() === "print"}>
+        <PrintView />
+      </Show>
+
+      {/* Image Export Workspace */}
+      <Show when={editorStore.activeGlobalTab() === "image-export"}>
+        <ImageExportView />
       </Show>
 
       {/* About & Licenses View */}

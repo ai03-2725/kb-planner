@@ -68,7 +68,7 @@ import type {
 import type { Point2D, Rect2D } from "../render/types";
 import { clampZoomSensitivity } from "./zoom";
 
-export type GlobalTab = "editor" | "export" | "about";
+export type GlobalTab = "editor" | "print" | "image-export" | "about";
 
 export interface CameraState {
   panX: number;

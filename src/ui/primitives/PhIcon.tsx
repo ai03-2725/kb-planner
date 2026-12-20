@@ -14,6 +14,7 @@ import flipHorizontalFillSvg from "@phosphor-icons/core/assets/fill/flip-horizon
 import flipVerticalFillSvg from "@phosphor-icons/core/assets/fill/flip-vertical-fill.svg?raw";
 import folderSvg from "@phosphor-icons/core/assets/regular/folder.svg?raw";
 import gearFineSvg from "@phosphor-icons/core/assets/regular/gear-fine.svg?raw";
+import imageSvg from "@phosphor-icons/core/assets/regular/image.svg?raw";
 import infoSvg from "@phosphor-icons/core/assets/regular/info.svg?raw";
 import keyboardSvg from "@phosphor-icons/core/assets/regular/keyboard.svg?raw";
 import lockOpenSvg from "@phosphor-icons/core/assets/regular/lock-open.svg?raw";
@@ -51,6 +52,7 @@ const PHOSPHOR_ICONS = {
   "flip-vertical-fill": flipVerticalFillSvg,
   folder: folderSvg,
   "gear-fine": gearFineSvg,
+  image: imageSvg,
   info: infoSvg,
   keyboard: keyboardSvg,
   lock: lockSvg,

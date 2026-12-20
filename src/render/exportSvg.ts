@@ -30,6 +30,7 @@ export interface SvgExportOptions {
   showUnitBounds?: boolean;
   showStemCrosshairs?: boolean;
   includeLegends?: boolean;
+  excludeIgnoredForManufacturing?: boolean;
   /** Optional pre-loaded opentype fonts (useful for Node/Vitest tests). */
   fontOverrides?: Partial<Record<LegendFontId, opentype.Font | null>>;
   /** Optional pre-loaded symbol fallback fonts (useful for Node/Vitest tests). */
@@ -309,6 +310,7 @@ export async function exportSvgString(
     scene,
     opts.targetGroupId,
     Boolean(opts.wireframe || opts.showUnitBounds),
+    Boolean(opts.excludeIgnoredForManufacturing),
   );
 
   const fontMap = new Map<LegendFontId, opentype.Font | null>();

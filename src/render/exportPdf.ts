@@ -70,6 +70,7 @@ export interface PdfPrintOptions {
   wireframe: boolean;
   includeLegends: boolean;
   showUnitBounds: boolean;
+  excludeIgnoredForManufacturing?: boolean;
   fontOverrides?: Partial<Record<LegendFontId, opentype.Font | null>>;
   symbolFallbackOverrides?: opentype.Font[];
 }
@@ -346,7 +347,13 @@ export async function exportTrueScalePdf(
   scene: ResolvedScene,
   opts: PdfPrintOptions,
 ): Promise<{ pdfBytes: Uint8Array; plan: PrintTilingPlan }> {
-  const { keys, boundsMm } = collectExportKeys(doc, scene, opts.targetGroupId, true);
+  const { keys, boundsMm } = collectExportKeys(
+    doc,
+    scene,
+    opts.targetGroupId,
+    true,
+    Boolean(opts.excludeIgnoredForManufacturing),
+  );
   const plan = computePrintTiling(boundsMm, opts.pageSize, opts.orientation);
 
   const fontMap = new Map<LegendFontId, opentype.Font | null>();
@@ -662,7 +669,13 @@ export async function openDirectBrowserPrint(
   scene: ResolvedScene,
   opts: PdfPrintOptions,
 ): Promise<boolean> {
-  const { keys, boundsMm } = collectExportKeys(doc, scene, opts.targetGroupId, true);
+  const { keys, boundsMm } = collectExportKeys(
+    doc,
+    scene,
+    opts.targetGroupId,
+    true,
+    Boolean(opts.excludeIgnoredForManufacturing),
+  );
   const plan = computePrintTiling(boundsMm, opts.pageSize, opts.orientation);
 
   const fontMap = new Map<LegendFontId, opentype.Font | null>();

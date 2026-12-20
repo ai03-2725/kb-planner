@@ -371,11 +371,18 @@ export function Toolbar() {
               onSelect: () => editorStore.exportJsonToFile(false),
             },
             {
-              id: "print-export",
-              label: "Print / Image Export",
+              id: "print",
+              label: "Print",
               icon: "printer",
-              description: "Export 1:1 print PDFs and high-resolution images",
-              onSelect: () => editorStore.setActiveGlobalTab("export"),
+              description: "Export 1:1 true-scale PDFs and print sheets",
+              onSelect: () => editorStore.setActiveGlobalTab("print"),
+            },
+            {
+              id: "image-export",
+              label: "Image Export",
+              icon: "image",
+              description: "Export high-resolution raster and vector SVG images",
+              onSelect: () => editorStore.setActiveGlobalTab("image-export"),
             },
           ]}
         />

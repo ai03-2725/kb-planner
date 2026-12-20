@@ -4,9 +4,10 @@ import opentype from "opentype.js";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildResolvedScene } from "../src/engine/geometry";
-import { addKeyToGroup } from "../src/engine/operations";
+import { addGroupToGroup, addKeyToGroup } from "../src/engine/operations";
 import { createEmptyDocument, createSpecialKeyNode } from "../src/model/defaults";
 import type { GroupNode } from "../src/model/schema";
+import { collectExportKeys } from "../src/render/exportCommon";
 import {
   computePrintTiling,
   exportTrueScalePdf,
@@ -245,5 +246,142 @@ describe("legend word wrapping (break-word + \\n)", () => {
     const botYs = computeWrappedLineYs({ y: 14, baseline: "bottom", fontSizeMm: 3 }, 2);
     expect(botYs[1]).toBe(14);
     expect(botYs[0]!).toBeLessThan(botYs[1]!);
+  });
+});
+
+describe("excluding keys/groups marked Ignore for manufacturing outputs", () => {
+  function buildDocWithIgnoredItems() {
+    let doc = createEmptyDocument("Mfg Filter Test");
+    const keepKey = addKeyToGroup(doc, doc.rootGroupId, {
+      x: "0",
+      y: "0",
+      legends: { "top-left": { text: "Keep" } },
+    });
+    doc = keepKey.doc;
+
+    const ignoredKey = addKeyToGroup(doc, doc.rootGroupId, {
+      x: "18",
+      y: "0",
+      ignoreForManufacturing: true,
+      legends: { "top-left": { text: "Dcl" } },
+    });
+    doc = ignoredKey.doc;
+
+    const ignoredGrp = addGroupToGroup(doc, doc.rootGroupId, "Ignored Group", {
+      ignoreForManufacturing: true,
+    });
+    doc = ignoredGrp.doc;
+
+    const childInIgnoredGrp = addKeyToGroup(doc, ignoredGrp.groupId, {
+      x: "1",
+      y: "0",
+      ignoreForManufacturing: false,
+      legends: { "top-left": { text: "Grp" } },
+    });
+    doc = childInIgnoredGrp.doc;
+
+    const nestedGrp = addGroupToGroup(doc, ignoredGrp.groupId, "Nested Under Ignored");
+    doc = nestedGrp.doc;
+    const nestedKey = addKeyToGroup(doc, nestedGrp.groupId, {
+      x: "2",
+      y: "0",
+      legends: { "top-left": { text: "Nst" } },
+    });
+    doc = nestedKey.doc;
+
+    return {
+      doc,
+      keepKeyId: keepKey.keyId,
+      ignoredGroupId: ignoredGrp.groupId,
+    };
+  }
+
+  it("filters direct and group-inherited ignored keys in collectExportKeys and tightens bounds", () => {
+    const { doc, keepKeyId, ignoredGroupId } = buildDocWithIgnoredItems();
+    const scene = buildResolvedScene(doc);
+
+    const all = collectExportKeys(doc, scene, doc.rootGroupId, true, false);
+    expect(all.keys).toHaveLength(4);
+    expect(all.boundsMm.maxX - all.boundsMm.minX).toBeGreaterThan(300);
+
+    const filtered = collectExportKeys(doc, scene, doc.rootGroupId, true, true);
+    expect(filtered.keys.map((k) => k.keyId)).toEqual([keepKeyId]);
+    expect(filtered.boundsMm.maxX - filtered.boundsMm.minX).toBeCloseTo(19.05, 4);
+
+    // Targeting an ignored subgroup directly yields 0 keys when excluding ignored items
+    const ignoredSubgroupFiltered = collectExportKeys(doc, scene, ignoredGroupId, true, true);
+    expect(ignoredSubgroupFiltered.keys).toHaveLength(0);
+  });
+
+  it("applies exclusion to SVG export, raster dimensions, and 1:1 PDF tiling", async () => {
+    const { doc } = buildDocWithIgnoredItems();
+    const scene = buildResolvedScene(doc);
+
+    const svgAll = await exportSvgString(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      outlineLegends: false,
+      transparentBackground: true,
+      backgroundColor: "#ffffff",
+      paddingMm: 2,
+      excludeIgnoredForManufacturing: false,
+    });
+    expect(svgAll.svg).toContain(">Keep</text>");
+    expect(svgAll.svg).toContain(">Dcl</text>");
+    expect(svgAll.svg).toContain(">Grp</text>");
+    expect(svgAll.svg).toContain(">Nst</text>");
+
+    const svgFiltered = await exportSvgString(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      outlineLegends: false,
+      transparentBackground: true,
+      backgroundColor: "#ffffff",
+      paddingMm: 2,
+      excludeIgnoredForManufacturing: true,
+    });
+    expect(svgFiltered.svg).toContain(">Keep</text>");
+    expect(svgFiltered.svg).not.toContain(">Dcl</text>");
+    expect(svgFiltered.svg).not.toContain(">Grp</text>");
+    expect(svgFiltered.svg).not.toContain(">Nst</text>");
+    expect(svgFiltered.widthMm).toBeLessThan(svgAll.widthMm);
+
+    const rasterAll = computeRasterDimensions(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      scale: 2,
+      paddingMm: 2,
+      excludeIgnoredForManufacturing: false,
+    });
+    const rasterFiltered = computeRasterDimensions(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      scale: 2,
+      paddingMm: 2,
+      excludeIgnoredForManufacturing: true,
+    });
+    expect(rasterFiltered.widthPx).toBeLessThan(rasterAll.widthPx);
+
+    // The ignored key at x=18U forces 2 A4 landscape pages when included,
+    // and collapses to 1 page when excluded.
+    const pdfAll = await exportTrueScalePdf(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      pageSize: "a4",
+      orientation: "auto",
+      wireframe: true,
+      includeLegends: false,
+      showUnitBounds: true,
+      excludeIgnoredForManufacturing: false,
+    });
+    expect(pdfAll.plan.tiles.length).toBeGreaterThan(1);
+
+    const pdfFiltered = await exportTrueScalePdf(doc, scene, {
+      targetGroupId: doc.rootGroupId,
+      pageSize: "a4",
+      orientation: "auto",
+      wireframe: true,
+      includeLegends: false,
+      showUnitBounds: true,
+      excludeIgnoredForManufacturing: true,
+    });
+    expect(pdfFiltered.plan.tiles).toHaveLength(1);
+    const loadedPdf = await PDFDocument.load(pdfFiltered.pdfBytes);
+    expect(loadedPdf.getPageCount()).toBe(1);
   });
 });

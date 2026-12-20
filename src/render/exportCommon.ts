@@ -11,17 +11,26 @@ export interface ExportTargetData {
 /**
  * Collects all resolved keys belonging to `targetGroupId` (or the whole keyboard
  * when `targetGroupId === doc.rootGroupId`) along with their tight world mm bounds.
+ * When `excludeIgnoredForManufacturing` is true, omits any key that is marked
+ * `ignoreForManufacturing` directly or via any non-root ancestor group.
  */
 export function collectExportKeys(
   doc: KeyboardDocument,
   scene: ResolvedScene,
   targetGroupId: NodeId,
   useUnitBounds = false,
+  excludeIgnoredForManufacturing = false,
 ): ExportTargetData {
   const keyIds = collectDescendantKeyIds(doc, targetGroupId);
   const keys = keyIds
     .map((id) => scene.keys[id])
-    .filter((k): k is ResolvedKeyGeometry => k !== undefined);
+    .filter((k): k is ResolvedKeyGeometry => {
+      if (k === undefined) return false;
+      if (excludeIgnoredForManufacturing && k.attributes.effectiveIgnoreForManufacturing) {
+        return false;
+      }
+      return true;
+    });
 
   const aabbs = keys.map((k) => (useUnitBounds ? k.unitAabb : k.keycapAabb));
   const merged = mergeAabbs(aabbs) ?? { minX: 0, minY: 0, maxX: 19.05, maxY: 19.05 };
