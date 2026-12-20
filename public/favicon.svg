@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="750"><metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description><dc:creator>RealFaviconGenerator</dc:creator><dc:source>https://realfavicongenerator.net</dc:source></rdf:Description></rdf:RDF></metadata><style>
+    path {
+      fill: black;
+    }
+            <!-- @media (prefers-color-scheme: dark) {
+      path {
+        fill: white;
+      }
+    } -->
+  </style><path d="M375 0A375 375 0 0 0 0 375a375 375 0 0 0 750 0A375 375 0 0 0 375 0Zm-25.434 68.053A308 308 0 0 1 683 375a308 308 0 0 1-616 0A308 308 0 0 1 349.566 68.053z"></path><path d="M350 250h50v-50h-50zm0 100v-50h-50v50zM250 450h50v-50h-50zm-50 100h50v-50h-50zm150-100h50v-50h-50zm50-100h50v-50h-50zm50 100h50v-50h-50zm50 100h50v-50h-50z"></path><style>@media (prefers-color-scheme: light) { :root { filter: none; } }
+@media (prefers-color-scheme: dark) { :root { filter: invert(100%); } }
+</style></svg>
