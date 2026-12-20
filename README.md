@@ -25,6 +25,7 @@ With group nesting, per-group keypitch, free move with auto-snap, and real-time 
 ## Planned features
 - Export plate DXF files from key layout
 - Export pre-placed KiCad PCB data from key layout
+- Export firmware configurations
 
 ## Contributing and extending
 - The app is currently in heavy development; changes might not be able to be merged at this time.

@@ -13,6 +13,7 @@ Presets listed in the **New Project** modal live in this directory and are lazy-
       - If the layout is not generic (i.e. unique to a design/designer rather than being a generic standard like `60% 7U`), ensure that the layout is safe to add to this tool - whether open-source under a compatible license or via explicit permission from its author.
       - If the layout is attributable to specific designer(s), ensure that proper credit is given as necessary - an easy method is to place a large ignored-for-manufacturing key at the bottom with text written within.
       - Ensure that the layout is an actual keyboard layout used on a real-world keyboard project with reasonably sufficient reach which can serve as a meaningful preset - avoid adding one-off personal projects, trivial layouts and macropads, non-keyboard mockups, brainstorming plans for a non-produced keyboard, etc.
+      - Ensure that the layout matches the source layout design as precisely as possible - for example by referencing key positions and angles from the KiCad source data for open-source projects.
       - Ensure that the data contains no extra information beyond the key layout and required context - personal information and passwords, offensive/political/religious messages, excess notes, etc. will all be rejected.
 
 2. **Register an entry in `src/data/presets/index.ts`**
