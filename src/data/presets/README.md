@@ -4,13 +4,16 @@ Presets listed in the **New Project** modal live in this directory and are lazy-
 
 ## How to Add a New Preset
 
-1. **Drop the `.kbplan.json` file into `src/data/presets/files/`**
-   - Export the layout from Keyboard Planner (without timestamp in filename) and save it with a clean kebab-case filename, e.g. `75-ansi-6-25u.kbplan.json`.
-   - Ensure the top-level `"name"` field in the JSON matches the display name you want shown in the New Project modal (and used as the project title when loaded).
-   - If including any "label keys" (such as the one at the bottom of the Equinox template), make sure that it is marked `Ignore for manufacturing outputs` in the manufacturing tab.
-   - If the layout is attributable to a specific designer(s), ensure that proper credit is given as necessary - an easy method is to place a large ignored-for-manufacturing key at the bottom with text written within.
-   - Ensure that the layout is safe to add to this tool - whether open-source under a compatible license or via explicit permission from its author.
-   - Ensure that the layout contains no extra information beyond the key layout and required context - personal information and passwords, offensive/political/religious messages, excess notes, etc. will all be rejected.
+1. **Sanitize and drop the `.kbplan.json` file into `src/data/presets/files/`**
+   - Schema
+      - Export the layout from Keyboard Planner (without timestamp in filename) and save it with a clean kebab-case filename, e.g. `75-ansi-6-25u.kbplan.json`.
+      - Ensure the top-level `"name"` field in the JSON matches the display name you want shown in the New Project modal (and used as the project title when loaded).
+      - If including any "label keys" (such as the one at the bottom of the Equinox template), make sure that it is marked `Ignore for manufacturing outputs` in the manufacturing tab.
+   - Scope and rights
+      - If the layout is not generic (i.e. unique to a design/designer rather than being a generic standard like `60% 7U`), ensure that the layout is safe to add to this tool - whether open-source under a compatible license or via explicit permission from its author.
+      - If the layout is attributable to specific designer(s), ensure that proper credit is given as necessary - an easy method is to place a large ignored-for-manufacturing key at the bottom with text written within.
+      - Ensure that the layout is an actual keyboard layout used on a real-world keyboard project with reasonably sufficient reach which can serve as a meaningful preset - avoid adding one-off personal projects, trivial layouts and macropads, non-keyboard mockups, brainstorming plans for a non-produced keyboard, etc.
+      - Ensure that the data contains no extra information beyond the key layout and required context - personal information and passwords, offensive/political/religious messages, excess notes, etc. will all be rejected.
 
 2. **Register an entry in `src/data/presets/index.ts`**
    - Add an entry to `KEYBOARD_PRESETS` in the desired display order:
