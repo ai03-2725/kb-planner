@@ -18,7 +18,7 @@ export function Popover(props: PopoverProps) {
   let triggerRef: HTMLDivElement | undefined;
   let popupRef: HTMLDivElement | undefined;
 
-  const updatePosition = () => {
+  const updatePosition = (side?: "bottom" | "right", align?: "left" | "right") => {
     if (!triggerRef) return;
     const rect = triggerRef.getBoundingClientRect();
     const popW = popupRef?.offsetWidth ?? 288;
@@ -27,7 +27,7 @@ export function Popover(props: PopoverProps) {
     let left: number;
     let top: number;
 
-    if (props.side === "right") {
+    if (side === "right") {
       left = rect.right + 8;
       top = rect.top;
       if (left + popW > window.innerWidth - VIEWPORT_MARGIN) {
@@ -38,7 +38,7 @@ export function Popover(props: PopoverProps) {
       }
     } else {
       top = rect.bottom + 6;
-      left = props.align === "right" ? rect.right - popW : rect.left;
+      left = align === "right" ? rect.right - popW : rect.left;
       left = Math.max(VIEWPORT_MARGIN, Math.min(window.innerWidth - popW - VIEWPORT_MARGIN, left));
       if (top + popH > window.innerHeight - VIEWPORT_MARGIN) {
         top = Math.max(VIEWPORT_MARGIN, rect.top - popH - 6);
@@ -49,11 +49,12 @@ export function Popover(props: PopoverProps) {
   };
 
   createEffect(
-    () => open(),
-    (isOpen) => {
+    () => ({ open: open(), side: props.side, align: props.align }),
+    ({ open: isOpen, side, align }) => {
       if (!isOpen) return;
-      requestAnimationFrame(updatePosition);
-      updatePosition();
+      const reposition = () => updatePosition(side, align);
+      const rafId = requestAnimationFrame(reposition);
+      reposition();
 
       const onPointerDown = (e: PointerEvent) => {
         const target = e.target as Node;
@@ -63,17 +64,17 @@ export function Popover(props: PopoverProps) {
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") setOpen(false);
       };
-      const onReposition = () => updatePosition();
 
       window.addEventListener("pointerdown", onPointerDown);
       window.addEventListener("keydown", onKeyDown);
-      window.addEventListener("resize", onReposition);
-      window.addEventListener("scroll", onReposition, true);
+      window.addEventListener("resize", reposition);
+      window.addEventListener("scroll", reposition, true);
       return () => {
+        cancelAnimationFrame(rafId);
         window.removeEventListener("pointerdown", onPointerDown);
         window.removeEventListener("keydown", onKeyDown);
-        window.removeEventListener("resize", onReposition);
-        window.removeEventListener("scroll", onReposition, true);
+        window.removeEventListener("resize", reposition);
+        window.removeEventListener("scroll", reposition, true);
       };
     },
   );

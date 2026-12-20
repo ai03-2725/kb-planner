@@ -453,24 +453,27 @@ export function DetailsPane() {
   const renderLegendEditor = () => {
     const slot = () => activeLegendSlot();
     const keys = () => selectedKeys();
-    const textAgg = () =>
-      aggregatePlain(keys(), (n) => (n as KeyNode).legends[slot()]?.text ?? "");
-    const slotColorAgg = () => {
+    const textAgg = createMemo(() =>
+      aggregatePlain(keys(), (n) => (n as KeyNode).legends[slot()]?.text ?? ""),
+    );
+    const slotColorAgg = createMemo(() => {
       const d = editorStore.doc();
+      const s = slot();
       return aggregateInherited(
         keys(),
-        (n) => resolveKeyAttributes(d, n.id).legends[slot()].color,
-        (n) => (n as KeyNode).legends[slot()]?.color !== undefined,
+        (n) => resolveKeyAttributes(d, n.id).legends[s].color,
+        (n) => (n as KeyNode).legends[s]?.color !== undefined,
       );
-    };
-    const slotSizeAgg = () => {
+    });
+    const slotSizeAgg = createMemo(() => {
       const d = editorStore.doc();
+      const s = slot();
       return aggregateInherited(
         keys(),
-        (n) => resolveKeyAttributes(d, n.id).legends[slot()].fontSize,
-        (n) => (n as KeyNode).legends[slot()]?.fontSize !== undefined,
+        (n) => resolveKeyAttributes(d, n.id).legends[s].fontSize,
+        (n) => (n as KeyNode).legends[s]?.fontSize !== undefined,
       );
-    };
+    });
 
     return (
       <div

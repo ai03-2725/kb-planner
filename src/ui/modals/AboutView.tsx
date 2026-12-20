@@ -55,7 +55,7 @@ export function AboutView() {
         {/* Keyboard Shortcuts Quick Reference */}
         <section class="rounded-[6px] border border-border bg-panel p-5">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Keyboard Shortcuts
+            Keyboard Shortcuts (Key Layout Editor)
           </h2>
           <div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-3">
             {[

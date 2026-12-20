@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 
 export interface ColorInputProps {
   value: string | undefined;
@@ -10,17 +10,10 @@ export interface ColorInputProps {
 }
 
 export function ColorInput(props: ColorInputProps) {
-  const [draft, setDraft] = createSignal(!props.mixed && props.value ? props.value : "#e2e6ec");
+  const [draft, setDraft] = createSignal("");
   const [focused, setFocused] = createSignal(false);
 
-  createEffect(
-    () => ({ val: props.value, mixed: Boolean(props.mixed), focused: focused() }),
-    (s) => {
-      if (!s.focused) {
-        setDraft(!s.mixed && s.val ? s.val : "");
-      }
-    },
-  );
+  const externalValue = () => (!props.mixed && props.value ? props.value : "");
 
   const safeColor = () => {
     const v = props.value ?? "#e2e6ec";
@@ -42,9 +35,10 @@ export function ColorInput(props: ColorInputProps) {
       <input
         type="text"
         disabled={props.disabled}
-        value={props.mixed && !focused() ? "" : draft()}
+        value={focused() ? draft() : externalValue()}
         placeholder={props.mixed ? "Mixed" : "#e2e6ec"}
         onFocus={(e) => {
+          setDraft(externalValue());
           setFocused(true);
           e.currentTarget.select();
         }}
@@ -53,9 +47,9 @@ export function ColorInput(props: ColorInputProps) {
           setFocused(false);
           const clean = draft().trim();
           if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(clean)) {
-            props.onChange(clean);
-          } else if (props.value) {
-            setDraft(props.value);
+            if (props.mixed || clean !== props.value) {
+              props.onChange(clean);
+            }
           }
         }}
         onKeyDown={(e) => {

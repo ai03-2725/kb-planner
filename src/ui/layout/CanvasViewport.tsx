@@ -80,15 +80,26 @@ export function CanvasViewport() {
   );
 
   // Respond to camera fit/reset requests (e.g. after loading a preset, blank layout, or import)
+  let lastHandledCameraReqId = 0;
   createEffect(
-    () => editorStore.cameraRequest(),
-    (req) => {
-      if (!req) return;
+    () => {
+      const req = editorStore.cameraRequest();
+      if (!req || req.id === lastHandledCameraReqId) return null;
       if (req.kind === "reset") {
+        return { id: req.id, kind: "reset" as const };
+      }
+      const { width, height } = size();
+      const d = editorStore.doc();
+      const bounds = editorStore.scene().groups[d.rootGroupId]?.worldAabb ?? null;
+      return { id: req.id, kind: "fit" as const, width, height, bounds };
+    },
+    (action) => {
+      if (!action) return;
+      lastHandledCameraReqId = action.id;
+      if (action.kind === "reset") {
         editorStore.setCamera({ panX: 80, panY: 80, zoom: 3.0 });
       } else {
-        const { width, height } = size();
-        editorStore.zoomToFit(width, height);
+        editorStore.fitBoundsInViewport(action.bounds, action.width, action.height);
       }
     },
   );

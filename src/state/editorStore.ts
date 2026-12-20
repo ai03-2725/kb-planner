@@ -1110,6 +1110,7 @@ function createEditorStore() {
     newDocument,
     zoomAtScreenPoint,
     panBy,
+    fitBoundsInViewport,
     zoomToFit,
     zoomToSelection,
     focusWorldPoint,
