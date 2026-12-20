@@ -1036,7 +1036,7 @@
       "keytop": {
         "sideInset": "0.5",
         "bottomInset": "0.5",
-        "cornerRadius": "0.5"
+        "cornerRadius": "1"
       },
       "homing": "none",
       "ignoreForManufacturing": true
