@@ -1,4 +1,4 @@
-# Keyboard Planner (kbplan.ai03.com)
+# Keyboard Planner ([kbplan.ai03.com](https://kbplan.ai03.com))
 
 ![Screenshot](./docs/assets/kbplan-screenshot.jpg)
 
@@ -25,3 +25,7 @@ With group nesting, per-group keypitch, free move with auto-snap, and real-time 
 ## Planned features
 - Export plate DXF files from key layout
 - Export pre-placed KiCad PCB data from key layout
+
+## Contributing and extending
+- The app is currently in heavy development; changes might not be able to be merged at this time.
+- For suggesting new preset layouts, see the [presets readme](./src/data/presets/README.md).

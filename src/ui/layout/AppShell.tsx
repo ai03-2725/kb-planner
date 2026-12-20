@@ -32,10 +32,11 @@ function Ai03Logo() {
 }
 
 interface WorkspaceToolOption {
-  id: Exclude<GlobalTab, "about">;
+  id: GlobalTab;
   label: string;
   description: string;
   icon: PhIconName;
+  dividerBefore?: boolean;
 }
 
 const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
@@ -48,14 +49,21 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
   {
     id: "print",
     label: "Print",
-    description: "Print 1:1 true-scale PDFs and sheets for physical testing",
+    description: "Print 1:1 scale PDFs onto paper for real-world testing",
     icon: "printer",
   },
   {
     id: "image-export",
     label: "Image Export",
-    description: "Export raster or vector SVG images for showcasing",
+    description: "Export raster or vector SVG images of the layout",
     icon: "image",
+  },
+  {
+    id: "about",
+    label: "About",
+    description: "Overview, shortcuts, and third-party licenses",
+    icon: "info",
+    dividerBefore: true,
   },
 ];
 
@@ -100,9 +108,6 @@ export function AppShell() {
 
   const activeToolMeta = () => {
     const tab = editorStore.activeGlobalTab();
-    if (tab === "about") {
-      return { label: "About", icon: "info" as PhIconName };
-    }
     const found = WORKSPACE_TOOLS.find((t) => t.id === tab);
     return found ?? WORKSPACE_TOOLS[0]!;
   };
@@ -177,33 +182,40 @@ export function AppShell() {
                 {(tool) => {
                   const isActive = () => editorStore.activeGlobalTab() === tool.id;
                   return (
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isActive() ? "true" : "false"}
-                      onClick={() => {
-                        editorStore.setActiveGlobalTab(tool.id);
-                        setSwitcherOpen(false);
-                      }}
-                      class={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors ${
-                        isActive()
-                          ? "bg-panel-hover text-text"
-                          : "text-text hover:bg-panel-hover/70"
-                      }`}
-                    >
-                      <PhIcon
-                        name={tool.icon}
-                        size={16}
-                        class={isActive() ? "text-text" : "text-text-muted"}
-                      />
-                      <span class="flex min-w-0 flex-1 flex-col">
-                        <span class="text-xs font-medium leading-tight">{tool.label}</span>
-                        <span class="truncate text-[10px] text-text-muted">{tool.description}</span>
-                      </span>
-                      <Show when={isActive()}>
-                        <PhIcon name="check" size={14} class="text-text" />
+                    <>
+                      <Show when={tool.dividerBefore}>
+                        <div class="my-1 border-t border-border" aria-hidden="true" />
                       </Show>
-                    </button>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isActive() ? "true" : "false"}
+                        onClick={() => {
+                          editorStore.setActiveGlobalTab(tool.id);
+                          setSwitcherOpen(false);
+                        }}
+                        class={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors ${
+                          isActive()
+                            ? "bg-panel-hover text-text"
+                            : "text-text hover:bg-panel-hover/70"
+                        }`}
+                      >
+                        <PhIcon
+                          name={tool.icon}
+                          size={16}
+                          class={isActive() ? "text-text" : "text-text-muted"}
+                        />
+                        <span class="flex min-w-0 flex-1 flex-col">
+                          <span class="text-xs font-medium leading-tight">{tool.label}</span>
+                          <span class="truncate text-[10px] text-text-muted">
+                            {tool.description}
+                          </span>
+                        </span>
+                        <Show when={isActive()}>
+                          <PhIcon name="check" size={14} class="text-text" />
+                        </Show>
+                      </button>
+                    </>
                   );
                 }}
               </For>

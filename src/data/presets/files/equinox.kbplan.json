@@ -1039,7 +1039,8 @@
         "cornerRadius": "1"
       },
       "homing": "none",
-      "ignoreForManufacturing": true
+      "ignoreForManufacturing": true,
+      "legendFont": "inter"
     }
   }
 }
