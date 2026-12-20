@@ -1,4 +1,5 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { KEYBOARD_PRESETS, matchesPresetQuery } from "../../data/presets";
 import { buildResolvedKeyGeometry } from "../../engine/geometry";
 import {
   createEmptyDocument,
@@ -12,6 +13,7 @@ import { editorStore } from "../../state/editorStore";
 import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
 import { Modal } from "../primitives/Modal";
+import { PhIcon } from "../primitives/PhIcon";
 
 interface SpecialKeyPreviewData {
   viewBox: string;
@@ -56,16 +58,236 @@ function getSpecialKeyPreview(presetId: SpecialKeyPresetId): SpecialKeyPreviewDa
 export function EditorModals() {
   const [dontAskDeleteGroup, setDontAskDeleteGroup] = createSignal(false);
   const [rememberEmptyGroup, setRememberEmptyGroup] = createSignal(false);
+  const [presetQuery, setPresetQuery] = createSignal("");
+  const [selectedPresetId, setSelectedPresetId] = createSignal<string | null>(null);
+  const [loadingPreset, setLoadingPreset] = createSignal(false);
 
   const modal = () => editorStore.pendingModal();
+
+  const filteredPresets = createMemo(() =>
+    KEYBOARD_PRESETS.filter((preset) => matchesPresetQuery(preset, presetQuery())),
+  );
+
+  // Reset New Project modal state whenever it opens or closes
+  createEffect(
+    () => modal()?.type === "new-project",
+    (isOpen) => {
+      if (isOpen) {
+        setPresetQuery("");
+        setSelectedPresetId(null);
+        setLoadingPreset(false);
+      }
+    },
+  );
+
+  // Clear selected preset if search filtering hides it
+  createEffect(
+    () => ({
+      presets: filteredPresets(),
+      selected: selectedPresetId(),
+    }),
+    ({ presets, selected }) => {
+      if (selected !== null && !presets.some((p) => p.id === selected)) {
+        setSelectedPresetId(null);
+      }
+    },
+  );
+
   const close = () => {
     setDontAskDeleteGroup(false);
     setRememberEmptyGroup(false);
+    setLoadingPreset(false);
     editorStore.setPendingModal(null);
+  };
+
+  const handleLoadPreset = async (mode: "grouped" | "ungrouped") => {
+    const id = selectedPresetId();
+    if (!id || loadingPreset()) return;
+    setLoadingPreset(true);
+    try {
+      await editorStore.loadPreset(id, mode);
+    } finally {
+      setLoadingPreset(false);
+    }
   };
 
   return (
     <>
+      {/* New Project Modal (Blank Layout or Filterable Preset Picker) */}
+      <Modal
+        open={modal()?.type === "new-project"}
+        title="New Project"
+        onClose={close}
+        widthClass="w-full max-w-md"
+        footer={
+          <div class="flex w-full items-center gap-2">
+            <Button
+              class="flex-1"
+              size="md"
+              variant="primary"
+              disabled={selectedPresetId() === null || loadingPreset()}
+              onClick={() => void handleLoadPreset("grouped")}
+              title="Load selected preset preserving its layer groups"
+            >
+              Load preset grouped
+            </Button>
+            <Button
+              class="flex-1"
+              size="md"
+              disabled={selectedPresetId() === null || loadingPreset()}
+              onClick={() => void handleLoadPreset("ungrouped")}
+              title="Load selected preset flattened into the root group"
+            >
+              Load preset ungrouped
+            </Button>
+          </div>
+        }
+      >
+        <div class="flex flex-col gap-3">
+          <Button
+            size="md"
+            variant="primary"
+            class="w-full"
+            disabled={loadingPreset()}
+            onClick={() => editorStore.startBlankProject()}
+          >
+            <PhIcon name="plus-square" size={15} />
+            <span>Start new blank layout</span>
+          </Button>
+
+          <div class="flex items-center gap-2 text-[11px] text-text-muted select-none">
+            <div class="h-px flex-1 bg-border" />
+            <span>...or start from a preset</span>
+            <div class="h-px flex-1 bg-border" />
+          </div>
+
+          <div class="relative flex items-center">
+            <span class="pointer-events-none absolute left-2.5 text-text-muted">
+              <PhIcon name="magnifying-glass" size={14} />
+            </span>
+            <input
+              type="text"
+              aria-label="Search presets"
+              placeholder="Search presets..."
+              autocomplete="off"
+              value={presetQuery()}
+              onInput={(e) => setPresetQuery(e.currentTarget.value)}
+              class="h-8 w-full rounded-[4px] border border-border bg-input pl-8 pr-7 text-xs text-text placeholder:text-text-muted transition-colors hover:border-border-strong focus:border-selection focus:outline-none"
+            />
+            <Show when={presetQuery().length > 0}>
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setPresetQuery("")}
+                class="absolute right-1.5 inline-flex h-5 w-5 items-center justify-center rounded text-text-muted hover:bg-panel-hover hover:text-text"
+              >
+                <PhIcon name="x" size={12} />
+              </button>
+            </Show>
+          </div>
+
+          <div
+            role="listbox"
+            aria-label="Keyboard presets"
+            class="h-64 overflow-y-auto rounded-[4px] border border-border bg-panel p-1"
+          >
+            <Show
+              when={filteredPresets().length > 0}
+              fallback={
+                <div class="flex h-full items-center justify-center px-4 text-center text-xs text-text-muted">
+                  No presets match "{presetQuery().trim()}"
+                </div>
+              }
+            >
+              <div class="flex flex-col gap-0.5">
+                <For each={filteredPresets()}>
+                  {(preset) => {
+                    const isSelected = () => selectedPresetId() === preset.id;
+                    return (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected() ? "true" : "false"}
+                        onClick={() => setSelectedPresetId(preset.id)}
+                        class={`flex w-full items-center justify-between rounded-[4px] px-2.5 py-2 text-left text-xs transition-colors select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-selection ${
+                          isSelected()
+                            ? "bg-control-active font-medium text-control-active-fg"
+                            : "text-text hover:bg-panel-hover"
+                        }`}
+                      >
+                        <span class="truncate">{preset.name}</span>
+                        <Show when={isSelected()}>
+                          <PhIcon name="check" size={14} />
+                        </Show>
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Unsaved Changes Overwrite Safeguard Modal */}
+      <Show when={modal()?.type === "unsaved-changes" ? modal() : null}>
+        {(m) => {
+          const info = () =>
+            m() as Extract<NonNullable<ReturnType<typeof modal>>, { type: "unsaved-changes" }>;
+          return (
+            <Modal
+              open
+              title="Unsaved Changes"
+              onClose={close}
+              widthClass="w-full max-w-md"
+              footer={
+                <div class="flex w-full flex-col gap-2">
+                  <Button
+                    size="md"
+                    variant="primary"
+                    class="w-full"
+                    onClick={() => {
+                      const next = info().onContinue;
+                      editorStore.exportJsonToFile(true);
+                      close();
+                      next();
+                    }}
+                  >
+                    Save current data to JSON and continue
+                  </Button>
+                  <Button
+                    size="md"
+                    variant="danger"
+                    class="w-full"
+                    onClick={() => {
+                      const next = info().onContinue;
+                      close();
+                      next();
+                    }}
+                  >
+                    Discard unsaved changes and continue
+                  </Button>
+                  <Button size="md" class="w-full" onClick={close}>
+                    Cancel and return
+                  </Button>
+                </div>
+              }
+            >
+              <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-warning">
+                  <PhIcon name="warning" size={20} />
+                </span>
+                <p class="leading-relaxed text-text-muted">
+                  Your current keyboard (<strong class="text-text">{editorStore.doc().name || "Untitled Keyboard"}</strong>)
+                  has been edited since its last JSON export. Would you like to save it to JSON
+                  before you {info().actionLabel}, or discard your unsaved changes?
+                </p>
+              </div>
+            </Modal>
+          );
+        }}
+      </Show>
+
       {/* Special Key Picker Modal with live exact contour previews */}
       <Modal
         open={modal()?.type === "special-key"}

@@ -7,11 +7,15 @@ import {
   type HistoryState,
 } from "../commands/history";
 import {
+  hashDocument,
   loadAutosavedDocument,
+  loadCleanDocumentHash,
   loadEditorPreferences,
   saveAutosavedDocument,
+  saveCleanDocumentHash,
   saveEditorPreferences,
 } from "../commands/persistence";
+import { loadPresetDocument } from "../data/presets";
 import {
   detectCollisions,
   measureKeyPairDistance,
@@ -26,6 +30,7 @@ import {
   cloneDocument,
   deleteNodes,
   duplicateNodes,
+  flattenDocument,
   groupNodes,
   isNodeEffectivelyLocked,
   mirrorNodes,
@@ -71,7 +76,14 @@ export interface CameraState {
   zoom: number;
 }
 
+export interface CameraRequest {
+  id: number;
+  kind: "fit" | "reset";
+}
+
 export type PendingModal =
+  | { type: "new-project" }
+  | { type: "unsaved-changes"; actionLabel: string; onContinue: () => void }
   | { type: "special-key" }
   | { type: "delete-group"; groupIds: NodeId[]; allNodeIds: NodeId[] }
   | { type: "empty-group"; groupIds: NodeId[] }
@@ -118,9 +130,30 @@ export function createStarterDocument(): KeyboardDocument {
   return doc;
 }
 
+function getFormattedTimestamp(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = now.getFullYear();
+  const month = pad(now.getMonth() + 1);
+  const day = pad(now.getDate());
+  const hours = pad(now.getHours());
+  const minutes = pad(now.getMinutes());
+  return `${year}-${month}-${day}_${hours}-${minutes}`;
+}
+
 function createEditorStore() {
-  const initialDoc = loadAutosavedDocument() ?? createStarterDocument();
+  const autosavedDoc = loadAutosavedDocument();
+  const initialDoc = autosavedDoc ?? createStarterDocument();
   const initialPrefs = loadEditorPreferences();
+
+  // Track clean-state document fingerprint across reloads without per-edit cost.
+  // If an existing autosaved doc has no stored clean hash yet (legacy upgrade),
+  // leave cleanDocHash null so it is treated as dirty until exported or replaced.
+  let cleanDocHash: string | null = loadCleanDocumentHash();
+  if (!autosavedDoc) {
+    cleanDocHash = hashDocument(initialDoc);
+    saveCleanDocumentHash(cleanDocHash);
+  }
 
   const [history, setHistory] = createSignal<HistoryState>(createHistoryState(initialDoc));
   const [preferences, setPreferencesSignal] = createSignal<EditorPreferences>(initialPrefs);
@@ -133,6 +166,7 @@ function createEditorStore() {
     panY: 80,
     zoom: 3.0, // ~57px per 19.05mm 1U key
   });
+  const [cameraRequest, setCameraRequest] = createSignal<CameraRequest | null>(null);
   const [pendingModal, setPendingModal] = createSignal<PendingModal | null>(null);
   const [clipboard, setClipboard] = createSignal<ClipboardPayload | null>(null);
   const [toast, setToast] = createSignal<string | null>(null);
@@ -141,6 +175,7 @@ function createEditorStore() {
 
   let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let cameraRequestSeq = 0;
 
   const showToast = (msg: string, durationMs = 2800) => {
     setToast(msg);
@@ -769,6 +804,48 @@ function createEditorStore() {
     commitDoc(nextDoc, label, coalesceKey);
   };
 
+  const markDocumentClean = (targetDoc: KeyboardDocument = doc()) => {
+    cleanDocHash = hashDocument(targetDoc);
+    saveCleanDocumentHash(cleanDocHash);
+  };
+
+  const hasUnsavedChanges = (): boolean => {
+    if (cleanDocHash === null) return true;
+    return hashDocument(doc()) !== cleanDocHash;
+  };
+
+  const requestCameraAction = (kind: "fit" | "reset") => {
+    cameraRequestSeq += 1;
+    setCameraRequest({ id: cameraRequestSeq, kind });
+  };
+
+  const loadDocumentIntoEditor = (nextDoc: KeyboardDocument, cameraMode: "fit" | "reset") => {
+    if (autosaveTimer !== undefined) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = undefined;
+    }
+    setMoveMode(null);
+    setHoveredNodeId(null);
+    setHistory(createHistoryState(nextDoc));
+    setIsolationPath([nextDoc.rootGroupId]);
+    setSelectedIds([]);
+    saveAutosavedDocument(nextDoc);
+    markDocumentClean(nextDoc);
+    requestCameraAction(cameraMode);
+  };
+
+  const guardUnsavedChanges = (actionLabel: string, onContinue: () => void) => {
+    if (!hasUnsavedChanges()) {
+      onContinue();
+      return;
+    }
+    setPendingModal({
+      type: "unsaved-changes",
+      actionLabel,
+      onContinue,
+    });
+  };
+
   const importJsonText = (rawText: string) => {
     const res = deserializeDocument(rawText);
     if (!res.ok) {
@@ -780,10 +857,7 @@ function createEditorStore() {
       });
       return false;
     }
-    setHistory(createHistoryState(res.document));
-    setIsolationPath([res.document.rootGroupId]);
-    setSelectedIds([]);
-    saveAutosavedDocument(res.document);
+    loadDocumentIntoEditor(res.document, "fit");
     showToast(`Imported "${res.document.name}"`);
     return true;
   };
@@ -797,10 +871,7 @@ function createEditorStore() {
       });
       return false;
     }
-    setHistory(createHistoryState(res.document));
-    setIsolationPath([res.document.rootGroupId]);
-    setSelectedIds([]);
-    saveAutosavedDocument(res.document);
+    loadDocumentIntoEditor(res.document, "fit");
     const groupNote =
       res.stats.rotatedGroupCount > 0
         ? ` (${res.stats.rotatedGroupCount} rotated subgroup${res.stats.rotatedGroupCount === 1 ? "" : "s"})`
@@ -811,14 +882,57 @@ function createEditorStore() {
 
   const exportJsonText = (): string => serializeDocument(doc());
 
-  const newDocument = () => {
-    const fresh = createEmptyDocument("Untitled Keyboard");
-    setHistory(createHistoryState(fresh));
-    setIsolationPath([fresh.rootGroupId]);
-    setSelectedIds([]);
-    saveAutosavedDocument(fresh);
-    showToast("Created new keyboard");
+  const exportJsonToFile = (includeTimestamp = true) => {
+    const currentDoc = doc();
+    const text = serializeDocument(currentDoc);
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = (currentDoc.name || "keyboard")
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-");
+
+    a.href = url;
+    a.download = `${safeName}${includeTimestamp ? " " + getFormattedTimestamp() : ""}.kbplan.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    markDocumentClean(currentDoc);
+    showToast("Exported Keyboard Planner JSON");
   };
+
+  const requestNewProject = () => {
+    guardUnsavedChanges("start a new project", () => {
+      setPendingModal({ type: "new-project" });
+    });
+  };
+
+  const startBlankProject = () => {
+    const fresh = createEmptyDocument("Untitled Keyboard");
+    setPendingModal(null);
+    loadDocumentIntoEditor(fresh, "reset");
+    showToast("Created new blank keyboard");
+  };
+
+  const loadPreset = async (
+    presetId: string,
+    mode: "grouped" | "ungrouped",
+  ): Promise<boolean> => {
+    const res = await loadPresetDocument(presetId);
+    if (!res.ok) {
+      setPendingModal({
+        type: "import-error",
+        message: res.error,
+      });
+      return false;
+    }
+    const nextDoc = mode === "ungrouped" ? flattenDocument(res.document) : res.document;
+    setPendingModal(null);
+    loadDocumentIntoEditor(nextDoc, "fit");
+    showToast(`Loaded "${nextDoc.name}"${mode === "ungrouped" ? " (ungrouped)" : ""}`);
+    return true;
+  };
+
+  const newDocument = startBlankProject;
 
   // Camera helpers
   const zoomAtScreenPoint = (
@@ -927,6 +1041,7 @@ function createEditorStore() {
     selectedIds: validSelectedIds,
     hoveredNodeId,
     camera,
+    cameraRequest,
     pendingModal,
     toast,
     moveMode,
@@ -978,9 +1093,15 @@ function createEditorStore() {
     pasteClipboard,
     duplicateSelected,
     mutateDocument,
+    hasUnsavedChanges,
+    guardUnsavedChanges,
     importJsonText,
     importKleText,
     exportJsonText,
+    exportJsonToFile,
+    requestNewProject,
+    startBlankProject,
+    loadPreset,
     newDocument,
     zoomAtScreenPoint,
     panBy,

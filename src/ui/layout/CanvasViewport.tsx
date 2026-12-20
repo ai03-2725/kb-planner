@@ -78,12 +78,30 @@ export function CanvasViewport() {
     },
   );
 
+  // Respond to camera fit/reset requests (e.g. after loading a preset, blank layout, or import)
+  createEffect(
+    () => editorStore.cameraRequest(),
+    (req) => {
+      if (!req) return;
+      if (req.kind === "reset") {
+        editorStore.setCamera({ panX: 80, panY: 80, zoom: 3.0 });
+      } else {
+        const { width, height } = size();
+        editorStore.zoomToFit(width, height);
+      }
+    },
+  );
+
   // Track Spacebar for Space+Drag panning
   createEffect(
     () => undefined,
     () => {
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.code === "Space" && !isEditableElement(e.target)) {
+        if (
+          e.code === "Space" &&
+          editorStore.pendingModal() === null &&
+          !isEditableElement(e.target)
+        ) {
           e.preventDefault();
           setSpaceDown(true);
         }

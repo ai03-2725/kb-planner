@@ -17,7 +17,7 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Collision & Clearance Checking:** `Unit Bounds` (default), `Keycap Clearance` (configurable `mm` threshold, default `0.35 mm`), or `None`, with always-visible status dialog (green when clean, expandable red/orange issue list with click-to-jump), live 2-key clearance calipers, and mode-aware live clearance feedback during `M` Move Mode.
 - **Interactive Editor:** 60fps Canvas 2D viewport (scroll zoom, middle/`Space+drag` pan, marquee-only canvas drag with CAD L→R enclosed / R→L crossing selection, double-click/Enter group isolation with breadcrumbs + dotted box), Affinity-style Layer Tree (subgroups first, padlock toggles, drag-reparenting with cross-pitch conversion warning modal), 3-tab Bottom Details Pane (`Physical`, `Cosmetic`, `Manufacturing Options`), `M` Move Mode (auto-anchor delta with exact `decimal.js` grid/corner/edge/center snapping + `Shift` free-form), H/V mirroring, copy/paste/duplicate, undo/redo with coalescing, `localStorage` autosave.
 - **Legends, Fonts & Symbols:** 12-position legends with CSS `break-word` wrapping and `\n` / `Enter` forced line breaks (no horizontal squishing), homing indicators (`none | bar | dot | scoop`), curated self-hosted fonts (`Google Sans Flex` pre-instanced static `ROND=100`, `Inter`, `Outfit`, `LINE Seed JP`, `Noto Sans` + `Noto Sans Symbols / Symbols 2 / Math`), and portaled Unicode keyboard glyph picker.
-- **Import, Export, Print & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters), PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
+- **Import, Export, Print, Presets & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters), **New Project** modal with blank layout + searchable lazy-loaded built-in presets (`Load preset grouped` / `Load preset ungrouped` via reusable bottom-up `flattenDocument`), always-on **Unsaved Changes** overwrite safeguard (64-bit FNV-1a dirty-state hash persisted alongside autosave) gating New Project and JSON/KLE imports, PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
 
 ### Planned Future Work (Post-v1)
 - **Manufacturing tabs:** Plate/PCB generation, switch orientations (`0°/90°/180°/270°`), stabilizers, custom/offset switch stems (e.g., 6U off-center spacebars), additional keytop presets, and optional adaptive legend sizing for single-char vs. multi-char legends.
@@ -31,7 +31,7 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
 - **Commands:**
   - `pnpm dev` — start Vite dev server
-  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**9 files, 46 tests**)
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**10 files, 52 tests**)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
 
@@ -65,13 +65,13 @@ src/
 │   ├── decimal.ts                     # Isolated 30-digit PrecDecimal, exact cardinal degSinCos
 │   ├── transforms.ts                  # Rigid U->mm transforms, nested group matrices, exact inverses
 │   ├── geometry.ts                    # Orthogonal union -> inset -> outer/inner fillets -> keytop + OBBs
-│   ├── operations.ts                  # Pure doc ops: add, nudge, group, ungroup, reparent, mirror, dup, delete
+│   ├── operations.ts                  # Pure doc ops: add, nudge, group, ungroup (lossless), flattenDocument, reparent, mirror, dup, delete
 │   ├── collision.ts                   # Broadphase + SAT/distance mm checks, overlap polygons, Move clearance
 │   ├── hitTest.ts                     # Canvas point click & CAD L->R enclosed / R->L crossing marquee
 │   └── snapping.ts                    # M Move Mode auto-anchor picker & exact decimal grid/object snaps
 ├── commands/
 │   ├── history.ts                     # Undo/redo stack (max 200) with 450ms coalescing window
-│   └── persistence.ts                 # Debounced localStorage autosave & EditorPreferences storage
+│   └── persistence.ts                 # Debounced localStorage autosave, 64-bit dirty-state hash, & EditorPreferences storage
 ├── importers/
 │   └── kle.ts                         # Exact Decimal + JSON5 KLE importer (fixes rx/ry bug, auto-subgroups)
 ├── fonts/
@@ -92,6 +92,7 @@ src/
 │   ├── editorStore.ts                 # Central Solid 2.0 reactive store (doc, scene, collisions, move, camera)
 │   └── shortcuts.ts                   # Cross-platform Cmd/Ctrl hotkey dispatcher
 ├── data/
+│   ├── presets/                       # Lazy-loaded built-in presets (index.ts manifest + files/*.kbplan.json + README.md)
 │   └── thirdPartyLicenses.ts          # Third-party runtime library & font license catalog (keep updated!)
 └── ui/
     ├── styles/theme.css               # Tailwind v4 @import, DINish + Google Sans Flex @font-face, Light default + [data-theme="dark"] tokens
@@ -114,13 +115,13 @@ src/
     │   ├── LayerTree.tsx              # Right collapsible 231px Layers Browser: subgroups first, lock toggle, DnD reparent
     │   └── DetailsPane.tsx            # Persistent 240px 3-tab bottom inspector + steppers + keytop presets
     └── modals/
-        ├── EditorModals.tsx           # SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError
+        ├── EditorModals.tsx           # NewProject (blank + preset picker), UnsavedChanges safeguard, SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError
         ├── PrintExportView.tsx        # 1:1 PDF / Direct Print & Image Export tab + live preview
         └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
 
-tests/                                 # Vitest unit suites (42 tests)
-  collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts,
-  kle.test.ts, operations.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts
+tests/                                 # Vitest unit suites (52 tests)
+  collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts, kle.test.ts,
+  operations.test.ts, presets.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts
 ```
 
 ---
@@ -137,7 +138,7 @@ tests/                                 # Vitest unit suites (42 tests)
     - `Default`: side `2.6 mm`, top `0.5 mm`, bottom `3.5136 mm`, corner radius `1.325 mm`
     - `Cherry`: side `3 mm`, top `0.5 mm`, bottom `3.6 mm`, corner radius `1.375 mm`
   - Legend font: `google-sans-flex`, size `3.4` (`mm`), color `#1e2430`; Keycap color: `#e2e6ec`.
-  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`, UI theme `"light"` (default on first load; toggleable to `"dark"` without affecting canvas color), Layers sidebar open `true`.
+  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1`, `ai03-kb-planner:clean-hash:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`, UI theme `"light"` (default on first load; toggleable to `"dark"` without affecting canvas color), Layers sidebar open `true`.
 
 ### Geometry, Transforms & Contours
 - **Coordinate system:** Y-down screen coordinates; positive rotation is **clockwise**.

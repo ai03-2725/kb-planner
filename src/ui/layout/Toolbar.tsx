@@ -12,39 +12,9 @@ import { PhIcon } from "../primitives/PhIcon";
 import { Popover } from "../primitives/Popover";
 import { Select } from "../primitives/Select";
 
-// Formatted timestamp function for naming files in a sane way
-function getFormattedTimestamp() {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-
-  const year = now.getFullYear();
-  const month = pad(now.getMonth() + 1); // Months are 0-indexed
-  const day = pad(now.getDate());
-  const hours = pad(now.getHours());
-  const minutes = pad(now.getMinutes());
-
-  return `${year}-${month}-${day}_${hours}-${minutes}`;
-}
-
 export function Toolbar() {
   let fileInputRef: HTMLInputElement | undefined;
   let kleFileInputRef: HTMLInputElement | undefined;
-
-  const handleExportJson = (includeTimestamp: boolean) => {
-    const text = editorStore.exportJsonText();
-    const blob = new Blob([text], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const safeName = (editorStore.doc().name || "keyboard")
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, "-");
-
-    a.href = url;
-    a.download = `${safeName}${includeTimestamp ? " " + getFormattedTimestamp(): ""}.kbplan.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    editorStore.showToast("Exported Keyboard Planner JSON");
-  };
 
   const handleFileChange = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -317,8 +287,8 @@ export function Toolbar() {
       <div class="flex items-center gap-1.5">
         <Button
           variant="toolbar"
-          onClick={() => editorStore.newDocument()}
-          title="Start a blank layout"
+          onClick={() => editorStore.requestNewProject()}
+          title="Start a new blank layout or load a preset"
         >
           <PhIcon name="plus-square" size={15} />
           <span>New Project</span>
@@ -329,14 +299,21 @@ export function Toolbar() {
           label="Import"
           icon="upload-simple"
           title="Import Keyboard Planner JSON"
-          onClick={() => fileInputRef?.click()}
+          onClick={() =>
+            editorStore.guardUnsavedChanges("import a keyboard JSON file", () =>
+              fileInputRef?.click(),
+            )
+          }
           options={[
             {
               id: "kle",
               label: "Import KLE JSON...",
               icon: "upload-simple",
               description: "Convert Keyboard Layout Editor data",
-              onSelect: () => kleFileInputRef?.click(),
+              onSelect: () =>
+                editorStore.guardUnsavedChanges("import a KLE JSON layout", () =>
+                  kleFileInputRef?.click(),
+                ),
             },
           ]}
         />
@@ -346,14 +323,14 @@ export function Toolbar() {
           label="Export JSON"
           icon="download-simple"
           title="Download Keyboard Planner JSON"
-          onClick={() => handleExportJson(true)}
+          onClick={() => editorStore.exportJsonToFile(true)}
           options={[
             {
               id: "export-json-without-timestamp",
               label: "Export JSON without timestamp in filename",
               icon: "download-simple",
               description: "Useful for final exports",
-              onSelect: () => handleExportJson(false),
+              onSelect: () => editorStore.exportJsonToFile(false),
             },
             {
               id: "print-export",

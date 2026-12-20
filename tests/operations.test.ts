@@ -6,6 +6,7 @@ import {
   checkPitchMismatch,
   deleteNodes,
   duplicateNodes,
+  flattenDocument,
   groupNodes,
   mirrorNodes,
   nudgeNodes,
@@ -13,6 +14,7 @@ import {
   rotateNodes,
   ungroupGroup,
 } from "../src/engine/operations";
+import { buildResolvedScene } from "../src/engine/geometry";
 import { getKeyStemWorldMm, getKeyToWorldTransform } from "../src/engine/transforms";
 import { createEmptyDocument, createSpecialKeyNode } from "../src/model/defaults";
 import { resolveKeyAttributes } from "../src/model/resolve";
@@ -469,5 +471,185 @@ describe("document operations", () => {
     expect(resolved.switchType.value).toBe("Kailh Choc V2 (CPG135301)");
     expect(resolved.switchType.inheritedFrom).toBe(parentRes.groupId);
     expect(resolved.effectiveIgnoreForManufacturing).toBe(true);
+  });
+
+  it("propagates keycap-size geometry, locked, ignoreCollisions, and nested ancestor positionLegendStyles losslessly on ungroup", () => {
+    let doc = createEmptyDocument();
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    root.positionLegendStyles = {
+      "top-left": { color: "#ff0000", fontSize: "5.2" },
+    };
+
+    const outerRes = addGroupToGroup(doc, doc.rootGroupId, "Outer", {
+      locked: true,
+      ignoreCollisions: true,
+      geometry: {
+        insetX: "0.75",
+        insetY: "0.95",
+        insetYLinked: false,
+        outerCornerRadius: "1.1",
+        innerCornerRadius: "0.25",
+        innerRadiusLinked: false,
+      },
+      defaultLegendStyle: { color: "#00aa00", fontSize: "3.8" },
+    });
+    doc = outerRes.doc;
+
+    const kPlainRes = addKeyToGroup(doc, outerRes.groupId, {
+      x: "0",
+      y: "0",
+      legends: {
+        "top-left": { text: "A" },
+        "bottom-right": { text: "B" },
+      },
+    });
+    doc = kPlainRes.doc;
+
+    const kOverrideRes = addKeyToGroup(doc, outerRes.groupId, {
+      x: "1",
+      y: "0",
+      keycapSize: { insetX: "0.3", innerRadiusLinked: true },
+      legends: { "top-left": { text: "C" } },
+    });
+    doc = kOverrideRes.doc;
+
+    const beforePlain = resolveKeyAttributes(doc, kPlainRes.keyId);
+    const beforeOverride = resolveKeyAttributes(doc, kOverrideRes.keyId);
+
+    const nextDoc = ungroupGroup(doc, outerRes.groupId).doc;
+    expect(deserializeDocument(serializeDocument(nextDoc)).ok).toBe(true);
+
+    const afterPlain = resolveKeyAttributes(nextDoc, kPlainRes.keyId);
+    const afterOverride = resolveKeyAttributes(nextDoc, kOverrideRes.keyId);
+
+    for (const [before, after] of [
+      [beforePlain, afterPlain],
+      [beforeOverride, afterOverride],
+    ] as const) {
+      expect(after.effectiveLocked).toBe(before.effectiveLocked);
+      expect(after.effectiveIgnoreCollisions).toBe(before.effectiveIgnoreCollisions);
+      expect(after.gridGeometry.effective).toEqual(before.gridGeometry.effective);
+      expect(after.legends["top-left"].color.value).toBe(before.legends["top-left"].color.value);
+      expect(after.legends["top-left"].fontSize.value).toBe(
+        before.legends["top-left"].fontSize.value,
+      );
+      expect(after.legends["bottom-right"].color.value).toBe(
+        before.legends["bottom-right"].color.value,
+      );
+      expect(after.legends["bottom-right"].fontSize.value).toBe(
+        before.legends["bottom-right"].fontSize.value,
+      );
+    }
+
+    // Verify top-left retained Root's red/5.2 override while bottom-right got Outer's green/3.8
+    expect(afterPlain.legends["top-left"].color.value).toBe("#ff0000");
+    expect(afterPlain.legends["top-left"].fontSize.value).toBe("5.2");
+    expect(afterPlain.legends["bottom-right"].color.value).toBe("#00aa00");
+    expect(afterPlain.legends["bottom-right"].fontSize.value).toBe("3.8");
+  });
+
+  it("flattenDocument dissolves deeply nested mixed-pitch rotated groups losslessly from bottom up", () => {
+    let doc = createEmptyDocument("Nested Split");
+
+    const leftRes = addGroupToGroup(doc, doc.rootGroupId, "Left Half", {
+      parentOriginX: "1",
+      parentOriginY: "0.5",
+      rotationAngle: "12",
+      keycapColor: "#c8d0dc",
+      opacity: "0.9",
+      ignoreCollisions: true,
+    });
+    doc = leftRes.doc;
+
+    const thumbRes = addGroupToGroup(doc, leftRes.groupId, "Choc Thumb", {
+      parentOriginX: "3",
+      parentOriginY: "3",
+      rotationOriginX: "0.5",
+      rotationOriginY: "0.5",
+      rotationAngle: "25",
+      geometry: {
+        pitchX: "18",
+        pitchY: "17",
+        insetX: "0.6",
+        outerCornerRadius: "0.9",
+      },
+      switchType: "Kailh Choc V1 (CPG13500)",
+      defaultLegendStyle: { fontSize: "4.1", color: "#222222" },
+      locked: true,
+    });
+    doc = thumbRes.doc;
+
+    const k1 = addKeyToGroup(doc, leftRes.groupId, {
+      x: "0",
+      y: "0",
+      legends: { "top-left": { text: "Q" } },
+    });
+    doc = k1.doc;
+
+    const k2 = addKeyToGroup(doc, thumbRes.groupId, {
+      x: "0",
+      y: "0",
+      width: "1.5",
+      height: "1",
+      rotation: "5",
+      legends: { "center-center": { text: "Spc" } },
+    });
+    doc = k2.doc;
+
+    const sceneBefore = buildResolvedScene(doc);
+    const attrBefore1 = resolveKeyAttributes(doc, k1.keyId);
+    const attrBefore2 = resolveKeyAttributes(doc, k2.keyId);
+
+    const flat = flattenDocument(doc);
+    expect(deserializeDocument(serializeDocument(flat)).ok).toBe(true);
+
+    // No non-root groups remain; all keys are direct children of root
+    const nonRootGroups = Object.values(flat.nodes).filter(
+      (n) => n.type === "group" && n.parentId !== null,
+    );
+    expect(nonRootGroups).toHaveLength(0);
+    const root = flat.nodes[flat.rootGroupId] as GroupNode;
+    // thumbRes appeared before k1 inside leftRes, so in-place bottom-up ungrouping preserves [k2, k1]
+    expect(root.childIds).toEqual([k2.keyId, k1.keyId]);
+
+    // Idempotent on already-flat documents
+    expect(flattenDocument(flat)).toBe(flat);
+
+    // World geometry & resolved attributes match before vs. after flattening
+    const sceneAfter = buildResolvedScene(flat);
+    for (const kid of [k1.keyId, k2.keyId]) {
+      const gBefore = sceneBefore.keys[kid]!;
+      const gAfter = sceneAfter.keys[kid]!;
+      expect(Math.abs(gAfter.stemCenterMm.x - gBefore.stemCenterMm.x)).toBeLessThan(1e-9);
+      expect(Math.abs(gAfter.stemCenterMm.y - gBefore.stemCenterMm.y)).toBeLessThan(1e-9);
+      expect(Math.abs(gAfter.worldRotationDeg - gBefore.worldRotationDeg)).toBeLessThan(1e-9);
+      expect(Math.abs(gAfter.unitAabb.minX - gBefore.unitAabb.minX)).toBeLessThan(1e-6);
+      expect(Math.abs(gAfter.unitAabb.maxX - gBefore.unitAabb.maxX)).toBeLessThan(1e-6);
+      expect(Math.abs(gAfter.unitAabb.minY - gBefore.unitAabb.minY)).toBeLessThan(1e-6);
+      expect(Math.abs(gAfter.unitAabb.maxY - gBefore.unitAabb.maxY)).toBeLessThan(1e-6);
+    }
+
+    for (const [before, after] of [
+      [attrBefore1, resolveKeyAttributes(flat, k1.keyId)],
+      [attrBefore2, resolveKeyAttributes(flat, k2.keyId)],
+    ] as const) {
+      expect(after.keycapColor.value).toBe(before.keycapColor.value);
+      expect(after.legendFont.value).toBe(before.legendFont.value);
+      expect(after.defaultLegendFontSize.value).toBe(before.defaultLegendFontSize.value);
+      expect(after.defaultLegendColor.value).toBe(before.defaultLegendColor.value);
+      expect(after.switchType.value).toBe(before.switchType.value);
+      expect(after.effectiveOpacity.equals(before.effectiveOpacity)).toBe(true);
+      expect(after.effectiveLocked).toBe(before.effectiveLocked);
+      expect(after.effectiveIgnoreCollisions).toBe(before.effectiveIgnoreCollisions);
+      expect(after.effectiveIgnoreForManufacturing).toBe(before.effectiveIgnoreForManufacturing);
+      expect(after.gridGeometry.effective.insetX).toBe(before.gridGeometry.effective.insetX);
+      expect(after.gridGeometry.effective.insetY).toBe(before.gridGeometry.effective.insetY);
+      expect(after.gridGeometry.effective.outerCornerRadius).toBe(
+        before.gridGeometry.effective.outerCornerRadius,
+      );
+      expect(after.gridGeometry.effective.innerCornerRadius).toBe(
+        before.gridGeometry.effective.innerCornerRadius,
+      );
+    }
   });
 });

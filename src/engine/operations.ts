@@ -27,6 +27,7 @@ import {
 } from "../model/defaults";
 import {
   collectDescendantKeyIds,
+  getGroupChain,
   isDescendantOrSelf,
   resolveGridGeometry,
   resolveKeyAttributes,
@@ -36,6 +37,7 @@ import {
   type DecimalStr,
   type GroupNode,
   type KeyboardDocument,
+  type KeycapSizeSettings,
   type KeyNode,
   type KeytopSettings,
   type NodeId,
@@ -662,31 +664,89 @@ export function reparentNodeToGroup(
 }
 
 /**
- * Propagates cosmetic and manufacturing modifiers explicitly defined on `group`
- * onto a direct `child` (key or subgroup) before `group` is dissolved during
- * ungrouping, without overwriting any overrides already defined on `child`.
+ * Propagates physical, cosmetic, editing, and manufacturing modifiers explicitly
+ * defined on `group` onto a direct `child` (key or subgroup) before `group` is
+ * dissolved during ungrouping, without overwriting any overrides already defined
+ * on `child`.
+ *
+ * `ancestorGroupsAbove` lists ancestor groups above `group` (nearest parent first,
+ * up to root) so ancestor `positionLegendStyles` overrides are preserved if
+ * `group.defaultLegendStyle` is promoted onto a key.
  */
-function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): void {
+function propagateGroupModifiersToChild(
+  group: GroupNode,
+  child: SceneNode,
+  ancestorGroupsAbove: readonly GroupNode[],
+): void {
+  // --- Physical / Editing ---
+
+  // 1. Keycap size overrides from group.geometry (pitch is handled by reparenting)
+  if (group.geometry) {
+    const geom = group.geometry;
+    const target = child.type === "key" ? child.keycapSize : child.geometry;
+    const patch: Partial<KeycapSizeSettings> = {};
+    let hasSizePatch = false;
+    if (geom.insetX !== undefined && target?.insetX === undefined) {
+      patch.insetX = geom.insetX;
+      hasSizePatch = true;
+    }
+    if (geom.insetY !== undefined && target?.insetY === undefined) {
+      patch.insetY = geom.insetY;
+      hasSizePatch = true;
+    }
+    if (geom.insetYLinked !== undefined && target?.insetYLinked === undefined) {
+      patch.insetYLinked = geom.insetYLinked;
+      hasSizePatch = true;
+    }
+    if (geom.outerCornerRadius !== undefined && target?.outerCornerRadius === undefined) {
+      patch.outerCornerRadius = geom.outerCornerRadius;
+      hasSizePatch = true;
+    }
+    if (geom.innerCornerRadius !== undefined && target?.innerCornerRadius === undefined) {
+      patch.innerCornerRadius = geom.innerCornerRadius;
+      hasSizePatch = true;
+    }
+    if (geom.innerRadiusLinked !== undefined && target?.innerRadiusLinked === undefined) {
+      patch.innerRadiusLinked = geom.innerRadiusLinked;
+      hasSizePatch = true;
+    }
+    if (hasSizePatch) {
+      if (child.type === "key") {
+        child.keycapSize = { ...(child.keycapSize ?? {}), ...patch };
+      } else {
+        child.geometry = { ...(child.geometry ?? {}), ...patch };
+      }
+    }
+  }
+
+  // 2. OR-inherited lock & collision flags
+  if (group.locked) {
+    child.locked = true;
+  }
+  if (group.ignoreCollisions) {
+    child.ignoreCollisions = true;
+  }
+
   // --- Cosmetic ---
 
-  // 1. Multiplicative opacity
+  // 3. Multiplicative opacity
   const groupOpacity = clampDecimal(D(group.opacity), ZERO, ONE);
   if (!groupOpacity.equals(ONE)) {
     const childOpacity = clampDecimal(D(child.opacity), ZERO, ONE);
     child.opacity = toDecimalStr(clampDecimal(childOpacity.times(groupOpacity), ZERO, ONE));
   }
 
-  // 2. Keycap color
+  // 4. Keycap color
   if (group.keycapColor !== undefined && child.keycapColor === undefined) {
     child.keycapColor = group.keycapColor;
   }
 
-  // 3. Legend font
+  // 5. Legend font
   if (group.legendFont !== undefined && child.legendFont === undefined) {
     child.legendFont = group.legendFont;
   }
 
-  // 4. Per-position legend styles (checked against child's pre-existing defaultLegendStyle
+  // 6. Per-position legend styles (checked against child's pre-existing defaultLegendStyle
   //    before propagating group.defaultLegendStyle so key-level defaultLegendStyle precedence
   //    in resolveLegendPositionField is preserved accurately)
   if (group.positionLegendStyles) {
@@ -739,7 +799,7 @@ function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): voi
     }
   }
 
-  // 5. Default legend style (fontSize and color independently)
+  // 7. Default legend style (fontSize and color independently)
   if (group.defaultLegendStyle) {
     const nextFontSize =
       child.defaultLegendStyle?.fontSize === undefined &&
@@ -751,6 +811,43 @@ function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): voi
       group.defaultLegendStyle.color !== undefined
         ? group.defaultLegendStyle.color
         : undefined;
+
+    // Before promoting group.defaultLegendStyle onto a key, preserve any ancestor
+    // positionLegendStyles overrides that would otherwise be shadowed by key.defaultLegendStyle.
+    if (child.type === "key" && (nextFontSize !== undefined || nextColor !== undefined)) {
+      for (const pos of ALL_LEGEND_POSITIONS) {
+        const existingSlot = child.legends[pos];
+        let ancFontSize: DecimalStr | undefined;
+        let ancColor: string | undefined;
+
+        if (nextFontSize !== undefined && existingSlot?.fontSize === undefined) {
+          for (const anc of ancestorGroupsAbove) {
+            const val = anc.positionLegendStyles?.[pos]?.fontSize;
+            if (val !== undefined) {
+              ancFontSize = val;
+              break;
+            }
+          }
+        }
+        if (nextColor !== undefined && existingSlot?.color === undefined) {
+          for (const anc of ancestorGroupsAbove) {
+            const val = anc.positionLegendStyles?.[pos]?.color;
+            if (val !== undefined) {
+              ancColor = val;
+              break;
+            }
+          }
+        }
+        if (ancFontSize !== undefined || ancColor !== undefined) {
+          child.legends[pos] = {
+            ...(existingSlot ?? { text: "" }),
+            ...(ancFontSize !== undefined ? { fontSize: ancFontSize } : {}),
+            ...(ancColor !== undefined ? { color: ancColor } : {}),
+          };
+        }
+      }
+    }
+
     if (nextFontSize !== undefined || nextColor !== undefined) {
       child.defaultLegendStyle = {
         ...(child.defaultLegendStyle ?? {}),
@@ -760,7 +857,7 @@ function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): voi
     }
   }
 
-  // 6. Keytop settings (each field independently)
+  // 8. Keytop settings (each field independently)
   if (group.keytop) {
     const kt = group.keytop;
     const childKt = child.keytop;
@@ -793,12 +890,12 @@ function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): voi
 
   // --- Manufacturing ---
 
-  // 7. Switch type
+  // 9. Switch type
   if (group.switchType !== undefined && child.switchType === undefined) {
     child.switchType = group.switchType;
   }
 
-  // 8. Ignore for manufacturing (OR-inherited boolean from non-root groups)
+  // 10. Ignore for manufacturing (OR-inherited boolean from non-root groups)
   if (group.ignoreForManufacturing) {
     child.ignoreForManufacturing = true;
   }
@@ -807,8 +904,8 @@ function propagateGroupModifiersToChild(group: GroupNode, child: SceneNode): voi
 /**
  * Ungroups `groupId` into its parent group, translating all children seamlessly
  * into the parent coordinate frame (converting U dimensions if pitches differ)
- * and persisting any group-level cosmetic and manufacturing modifiers onto
- * promoted children that do not already define their own overrides.
+ * and persisting any group-level physical, cosmetic, editing, and manufacturing
+ * modifiers onto promoted children that do not already define their own overrides.
  */
 export function ungroupGroup(
   doc: KeyboardDocument,
@@ -820,6 +917,7 @@ export function ungroupGroup(
 
   const parentId = grp.parentId;
   const parent = doc.nodes[parentId] as GroupNode;
+  const ancestorGroupsAbove = getGroupChain(doc, parentId);
   const insertBase = parent.childIds.indexOf(groupId);
   const children = [...grp.childIds];
 
@@ -834,7 +932,7 @@ export function ungroupGroup(
   for (const cid of children) {
     const promotedChild = finalDoc.nodes[cid];
     if (promotedChild) {
-      propagateGroupModifiersToChild(grp, promotedChild);
+      propagateGroupModifiersToChild(grp, promotedChild, ancestorGroupsAbove);
     }
   }
 
@@ -843,6 +941,45 @@ export function ungroupGroup(
   delete finalDoc.nodes[groupId];
 
   return { doc: finalDoc, promotedChildIds: children };
+}
+
+/**
+ * Flattens a keyboard document by iteratively ungrouping all non-root subgroups
+ * from the bottom up (deepest nested groups first) until every key is a direct
+ * child of the root group.
+ *
+ * Preserves exact world positions, rotations, physical key dimensions (converting
+ * U values across differing pitches), and all inherited cosmetic, physical,
+ * editing, and manufacturing attributes.
+ */
+export function flattenDocument(doc: KeyboardDocument): KeyboardDocument {
+  const nonRootGroupIdsBottomUp: NodeId[] = [];
+  const collectPostOrder = (groupId: NodeId) => {
+    const node = doc.nodes[groupId];
+    if (!node || node.type !== "group") return;
+    for (const cid of node.childIds) {
+      const child = doc.nodes[cid];
+      if (child && child.type === "group") {
+        collectPostOrder(cid);
+      }
+    }
+    if (node.parentId !== null) {
+      nonRootGroupIdsBottomUp.push(groupId);
+    }
+  };
+  collectPostOrder(doc.rootGroupId);
+
+  if (nonRootGroupIdsBottomUp.length === 0) {
+    return doc;
+  }
+
+  let curr = doc;
+  for (const gid of nonRootGroupIdsBottomUp) {
+    if (curr.nodes[gid]) {
+      curr = ungroupGroup(curr, gid).doc;
+    }
+  }
+  return curr;
 }
 
 /**

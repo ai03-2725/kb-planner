@@ -18,6 +18,7 @@ import infoSvg from "@phosphor-icons/core/assets/regular/info.svg?raw";
 import keyboardSvg from "@phosphor-icons/core/assets/regular/keyboard.svg?raw";
 import lockOpenSvg from "@phosphor-icons/core/assets/regular/lock-open.svg?raw";
 import lockSvg from "@phosphor-icons/core/assets/regular/lock.svg?raw";
+import magnifyingGlassSvg from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
 import moonSvg from "@phosphor-icons/core/assets/regular/moon.svg?raw";
 import plusSquareSvg from "@phosphor-icons/core/assets/regular/plus-square.svg?raw";
 import plusSvg from "@phosphor-icons/core/assets/regular/plus.svg?raw";
@@ -54,6 +55,7 @@ const PHOSPHOR_ICONS = {
   keyboard: keyboardSvg,
   lock: lockSvg,
   "lock-open": lockOpenSvg,
+  "magnifying-glass": magnifyingGlassSvg,
   moon: moonSvg,
   plus: plusSvg,
   "plus-square": plusSquareSvg,

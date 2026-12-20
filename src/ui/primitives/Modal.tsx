@@ -40,9 +40,9 @@ export function Modal(props: ModalProps) {
             role="dialog"
             aria-modal="true"
             aria-label={props.title}
-            class={`flex max-h-[85vh] flex-col rounded-[6px] border border-border-strong bg-panel-elevated text-text shadow-2xl ${props.widthClass ?? "w-full max-w-md"}`}
+            class={`flex max-h-[85vh] flex-col overflow-hidden rounded-[6px] border border-border-strong bg-panel-elevated text-text shadow-2xl ${props.widthClass ?? "w-full max-w-md"}`}
           >
-            <div class="flex items-center justify-between border-b border-border bg-toolbar px-4 py-2.5">
+            <div class="flex items-center justify-between rounded-t-[5px] border-b border-border bg-toolbar px-4 py-2.5">
               <h2 class="text-sm font-semibold text-text">{props.title}</h2>
               <button
                 type="button"
@@ -53,9 +53,13 @@ export function Modal(props: ModalProps) {
                 <PhIcon name="x" size={14} />
               </button>
             </div>
-            <div class="overflow-y-auto px-4 py-3 text-xs text-text">{props.children}</div>
+            <div
+              class={`overflow-y-auto px-4 py-3 text-xs text-text ${props.footer ? "" : "rounded-b-[5px]"}`}
+            >
+              {props.children}
+            </div>
             <Show when={props.footer}>
-              <div class="flex items-center justify-end gap-2 border-t border-border bg-panel px-4 py-2.5">
+              <div class="flex items-center justify-end gap-2 rounded-b-[5px] border-t border-border bg-panel px-4 py-2.5">
                 {props.footer}
               </div>
             </Show>

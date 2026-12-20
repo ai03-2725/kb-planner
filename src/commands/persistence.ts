@@ -3,6 +3,7 @@ import { deserializeDocument, serializeDocument } from "../model/serialize";
 import type { EditorPreferences, KeyboardDocument } from "../model/schema";
 
 const DOC_STORAGE_KEY = "ai03-kb-planner:autosave:v1";
+const CLEAN_HASH_STORAGE_KEY = "ai03-kb-planner:clean-hash:v1";
 const PREFS_STORAGE_KEY = "ai03-kb-planner:prefs:v1";
 
 function safeGetItem(key: string): string | null {
@@ -32,6 +33,36 @@ export function loadAutosavedDocument(): KeyboardDocument | null {
 
 export function saveAutosavedDocument(doc: KeyboardDocument): void {
   safeSetItem(DOC_STORAGE_KEY, serializeDocument(doc));
+}
+
+/**
+ * Computes a fast, deterministic 64-bit fingerprint (16 hex chars) of a
+ * KeyboardDocument for low-cost dirty-state tracking across edits, undo/redo,
+ * and page reloads.
+ */
+export function hashDocument(doc: KeyboardDocument): string {
+  const str = JSON.stringify(doc);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < str.length; i += 1) {
+    const c = str.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (
+    (h1 >>> 0).toString(16).padStart(8, "0") +
+    (h2 >>> 0).toString(16).padStart(8, "0")
+  );
+}
+
+export function loadCleanDocumentHash(): string | null {
+  return safeGetItem(CLEAN_HASH_STORAGE_KEY);
+}
+
+export function saveCleanDocumentHash(hash: string): void {
+  safeSetItem(CLEAN_HASH_STORAGE_KEY, hash);
 }
 
 export function loadEditorPreferences(): EditorPreferences {
