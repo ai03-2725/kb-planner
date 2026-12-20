@@ -67,6 +67,10 @@ export const DEFAULT_LEGEND_COLOR = "#1e2430";
 export const DEFAULT_LEGEND_FONT_SIZE: DecimalStr = "3.4";
 export const DEFAULT_LEGEND_FONT: LegendFontId = "google-sans-flex";
 export const DEFAULT_SWITCH_TYPE: SwitchType = "Cherry MX";
+export const MIN_ZOOM_SENSITIVITY = 0.1;
+export const MAX_ZOOM_SENSITIVITY = 2.0;
+export const ZOOM_SENSITIVITY_STEP = 0.1;
+export const DEFAULT_ZOOM_SENSITIVITY = 1.0;
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   nudgeStepU: "0.25",
@@ -79,6 +83,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   activeDetailsTab: "physical",
   uiTheme: "light",
   layersSidebarOpen: true,
+  zoomSensitivity: DEFAULT_ZOOM_SENSITIVITY,
   snap: {
     gridMode: "group",
     keyCorners: true,

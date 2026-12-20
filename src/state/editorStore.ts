@@ -66,6 +66,7 @@ import type {
   SnapSettings,
 } from "../model/schema";
 import type { Point2D, Rect2D } from "../render/types";
+import { clampZoomSensitivity } from "./zoom";
 
 export type GlobalTab = "editor" | "export" | "about";
 
@@ -250,7 +251,11 @@ function createEditorStore() {
 
   const updatePreferences = (patch: Partial<EditorPreferences>) => {
     setPreferencesSignal((prev) => {
-      const next = { ...prev, ...patch };
+      const sanitizedPatch: Partial<EditorPreferences> =
+        patch.zoomSensitivity !== undefined
+          ? { ...patch, zoomSensitivity: clampZoomSensitivity(patch.zoomSensitivity) }
+          : patch;
+      const next = { ...prev, ...sanitizedPatch };
       saveEditorPreferences(next);
       return next;
     });

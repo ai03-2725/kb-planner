@@ -186,5 +186,6 @@ export interface EditorPreferences {
   activeDetailsTab: DetailsTab;
   uiTheme: UiTheme;
   layersSidebarOpen: boolean;
+  zoomSensitivity: number;
   snap: SnapSettings;
 }

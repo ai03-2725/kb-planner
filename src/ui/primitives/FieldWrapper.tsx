@@ -7,6 +7,7 @@ export interface FieldWrapperProps {
   inheritedFromLabel?: string | null;
   canRevert?: boolean;
   onRevert?: () => void;
+  revertTitle?: string;
   disabled?: boolean;
   disabledReason?: string;
   class?: string;
@@ -37,7 +38,7 @@ export function FieldWrapper(props: FieldWrapperProps) {
           <Show when={props.canRevert && props.onRevert && !props.disabled}>
             <button
               type="button"
-              title="Reset to inherited value"
+              title={props.revertTitle ?? "Reset to inherited value"}
               onClick={() => props.onRevert?.()}
               class="rounded px-1 py-px text-[10px] font-medium text-accent hover:bg-panel-hover hover:underline"
             >

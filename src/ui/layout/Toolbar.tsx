@@ -1,6 +1,12 @@
 import { Show } from "solid-js";
 import { formatDecimalForDisplay } from "../../engine/decimal";
-import { DEFAULT_CANVAS_COLOR } from "../../model/defaults";
+import {
+  DEFAULT_CANVAS_COLOR,
+  DEFAULT_ZOOM_SENSITIVITY,
+  MAX_ZOOM_SENSITIVITY,
+  MIN_ZOOM_SENSITIVITY,
+  ZOOM_SENSITIVITY_STEP,
+} from "../../model/defaults";
 import type { CollisionMode, EmptyGroupBehavior } from "../../model/schema";
 import { editorStore } from "../../state/editorStore";
 import { Button, SplitButton } from "../primitives/Button";
@@ -11,6 +17,7 @@ import { FieldWrapper } from "../primitives/FieldWrapper";
 import { PhIcon } from "../primitives/PhIcon";
 import { Popover } from "../primitives/Popover";
 import { Select } from "../primitives/Select";
+import { Slider } from "../primitives/Slider";
 
 export function Toolbar() {
   let fileInputRef: HTMLInputElement | undefined;
@@ -39,6 +46,8 @@ export function Toolbar() {
   const isKeycapClearance = () => editorStore.preferences().collisionMode === "keycap";
   const currentCanvasColor = () => editorStore.doc().canvasColor ?? DEFAULT_CANVAS_COLOR;
   const isCustomCanvasColor = () => editorStore.doc().canvasColor !== undefined;
+  const zoomSensitivity = () => editorStore.preferences().zoomSensitivity;
+  const isCustomZoomSensitivity = () => zoomSensitivity() !== DEFAULT_ZOOM_SENSITIVITY;
 
   const formatStepDisplay = (val: string, decimals = 2) => {
     const num = Number(val);
@@ -228,6 +237,7 @@ export function Toolbar() {
             <FieldWrapper
               label="Canvas Background Color (Saved in JSON)"
               canRevert={isCustomCanvasColor()}
+              revertTitle="Reset to default"
               onRevert={() =>
                 editorStore.mutateDocument((draft) => {
                   delete draft.canvasColor;
@@ -251,6 +261,34 @@ export function Toolbar() {
                 }
               />
             </FieldWrapper>
+
+            <div class="border-t border-border pt-2.5">
+              <FieldWrapper
+                label={`Scroll Zoom Sensitivity (${zoomSensitivity().toFixed(1)}×)`}
+                canRevert={isCustomZoomSensitivity()}
+                revertTitle="Reset to default (1.0×)"
+                onRevert={() =>
+                  editorStore.updatePreferences({
+                    zoomSensitivity: DEFAULT_ZOOM_SENSITIVITY,
+                  })
+                }
+              >
+                <Slider
+                  ariaLabel="Scroll zoom sensitivity"
+                  min={MIN_ZOOM_SENSITIVITY}
+                  max={MAX_ZOOM_SENSITIVITY}
+                  step={ZOOM_SENSITIVITY_STEP}
+                  defaultValue={DEFAULT_ZOOM_SENSITIVITY}
+                  value={zoomSensitivity()}
+                  minLabel={`${MIN_ZOOM_SENSITIVITY.toFixed(1)}×`}
+                  defaultLabel={`${DEFAULT_ZOOM_SENSITIVITY.toFixed(1)}×`}
+                  maxLabel={`${MAX_ZOOM_SENSITIVITY.toFixed(1)}×`}
+                  onChange={(val) =>
+                    editorStore.updatePreferences({ zoomSensitivity: val })
+                  }
+                />
+              </FieldWrapper>
+            </div>
 
             <div class="border-t border-border pt-2.5">
               <div class="flex flex-col gap-2.5">

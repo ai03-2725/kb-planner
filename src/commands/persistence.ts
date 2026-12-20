@@ -1,6 +1,7 @@
 import { DEFAULT_EDITOR_PREFERENCES } from "../model/defaults";
 import { deserializeDocument, serializeDocument } from "../model/serialize";
 import type { EditorPreferences, KeyboardDocument } from "../model/schema";
+import { clampZoomSensitivity } from "../state/zoom";
 
 const DOC_STORAGE_KEY = "ai03-kb-planner:autosave:v1";
 const CLEAN_HASH_STORAGE_KEY = "ai03-kb-planner:clean-hash:v1";
@@ -78,6 +79,7 @@ export function loadEditorPreferences(): EditorPreferences {
         typeof parsed.layersSidebarOpen === "boolean"
           ? parsed.layersSidebarOpen
           : DEFAULT_EDITOR_PREFERENCES.layersSidebarOpen,
+      zoomSensitivity: clampZoomSensitivity(parsed.zoomSensitivity),
       snap: {
         ...DEFAULT_EDITOR_PREFERENCES.snap,
         ...(parsed.snap ?? {}),

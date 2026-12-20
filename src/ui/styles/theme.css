@@ -122,3 +122,92 @@ body {
   font-family: var(--font-sans);
   font-feature-settings: "liga" 1, "calt" 1;
 }
+
+/* CAD-styled range slider (pairs with Slider.tsx visual track) */
+.cad-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+
+.cad-slider:focus {
+  outline: none;
+}
+
+.cad-slider::-webkit-slider-runnable-track {
+  height: 16px;
+  background: transparent;
+  border: none;
+}
+
+.cad-slider::-moz-range-track {
+  height: 16px;
+  background: transparent;
+  border: none;
+}
+
+.cad-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1.5px solid var(--color-control-active);
+  background: var(--color-panel-elevated);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.cad-slider::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  border: 1.5px solid var(--color-control-active);
+  background: var(--color-panel-elevated);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.cad-slider:hover:not(:disabled)::-webkit-slider-thumb {
+  background: var(--color-control-hover);
+}
+
+.cad-slider:hover:not(:disabled)::-moz-range-thumb {
+  background: var(--color-control-hover);
+}
+
+.cad-slider:active:not(:disabled)::-webkit-slider-thumb {
+  background: var(--color-control-active);
+}
+
+.cad-slider:active:not(:disabled)::-moz-range-thumb {
+  background: var(--color-control-active);
+}
+
+.cad-slider:focus-visible::-webkit-slider-thumb {
+  border-color: var(--color-selection);
+  box-shadow: 0 0 0 2px var(--color-selection-soft);
+}
+
+.cad-slider:focus-visible::-moz-range-thumb {
+  border-color: var(--color-selection);
+  box-shadow: 0 0 0 2px var(--color-selection-soft);
+}
+
+.cad-slider:disabled::-webkit-slider-thumb {
+  background: var(--color-control-disabled);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.cad-slider:disabled::-moz-range-thumb {
+  background: var(--color-control-disabled);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: not-allowed;
+}

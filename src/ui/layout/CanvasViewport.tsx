@@ -17,6 +17,7 @@ import {
 } from "../../render/canvas2d";
 import type { Point2D } from "../../render/types";
 import { editorStore } from "../../state/editorStore";
+import { computeWheelZoomFactor } from "../../state/zoom";
 import { Button } from "../primitives/Button";
 import { PhIcon } from "../primitives/PhIcon";
 
@@ -230,12 +231,31 @@ export function CanvasViewport() {
     setGroupTooltip(null);
   };
 
-  const handleWheel = (e: WheelEvent) => {
-    e.preventDefault();
-    const pt = getLocalScreenPt(e);
-    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    editorStore.zoomAtScreenPoint(pt.x, pt.y, factor);
-  };
+  // Attach explicit non-passive wheel listener for cross-platform delta-normalized zoom
+  createEffect(
+    () => undefined,
+    () => {
+      const canvas = canvasRef;
+      if (!canvas) return;
+      const onWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        const factor = computeWheelZoomFactor(
+          {
+            deltaY: e.deltaY,
+            deltaMode: e.deltaMode,
+            ctrlKey: e.ctrlKey,
+            viewportHeight: size().height,
+          },
+          editorStore.preferences().zoomSensitivity,
+        );
+        if (factor === 1) return;
+        const pt = getLocalScreenPt(e);
+        editorStore.zoomAtScreenPoint(pt.x, pt.y, factor);
+      };
+      canvas.addEventListener("wheel", onWheel, { passive: false });
+      return () => canvas.removeEventListener("wheel", onWheel);
+    },
+  );
 
   const handlePointerDown = (e: PointerEvent) => {
     if (!canvasRef) return;
@@ -462,7 +482,6 @@ export function CanvasViewport() {
       <canvas
         ref={canvasRef}
         class="block h-full w-full"
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

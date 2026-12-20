@@ -31,7 +31,7 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
 - **Commands:**
   - `pnpm dev` — start Vite dev server
-  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**10 files, 52 tests**)
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**11 files, 59 tests**)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
 
@@ -90,7 +90,8 @@ src/
 │   └── exportPdf.ts                   # Lazy pdf-lib 1:1 tiled PDF + cubic-Bezier arcs + direct print
 ├── state/
 │   ├── editorStore.ts                 # Central Solid 2.0 reactive store (doc, scene, collisions, move, camera)
-│   └── shortcuts.ts                   # Cross-platform Cmd/Ctrl hotkey dispatcher
+│   ├── shortcuts.ts                   # Cross-platform Cmd/Ctrl hotkey dispatcher
+│   └── zoom.ts                        # Cross-platform wheel delta normalization & sensitivity zoom math
 ├── data/
 │   ├── presets/                       # Lazy-loaded built-in presets (index.ts manifest + files/*.kbplan.json + README.md)
 │   └── thirdPartyLicenses.ts          # Third-party runtime library & font license catalog (keep updated!)
@@ -106,10 +107,11 @@ src/
     │   ├── PhIcon.tsx                 # Selective Phosphor Icons SVG wrapper (@phosphor-icons/core)
     │   ├── Popover.tsx                # Portaled fixed-position click popover (bottom or right side)
     │   ├── Select.tsx                 # Styled select with Mixed/Inherited states
+    │   ├── Slider.tsx                 # CAD-styled range slider with active fill, default detent tick, and scale labels
     │   └── UnicodeGlyphPicker.tsx     # Portaled fixed-position symbol picker (escapes overflow-auto)
     ├── layout/
     │   ├── AppShell.tsx               # Top Navbar (ai03 mark, centered workspace switcher pill, About + Light/Dark toggle) + toasts
-    │   ├── Toolbar.tsx                # Top Toolbar: Project Name, Clearance Check, Step Increment dialog, Options (canvasColor + safeguards), I/O, Layers toggle
+    │   ├── Toolbar.tsx                # Top Toolbar: Project Name, Clearance Check, Step Increment dialog, Options (canvasColor, zoom sensitivity, safeguards), I/O, Layers toggle
     │   ├── ToolsSidebar.tsx           # Left 231px Tools rail: Keys, Groups, Transform, Modify, Per-Group Sizing (selected or active group)
     │   ├── CanvasViewport.tsx         # DPR RAF canvas (#1E1E1E default / doc.canvasColor), pan/zoom/marquee/Move, breadcrumbs, issue jumper
     │   ├── LayerTree.tsx              # Right collapsible 231px Layers Browser: subgroups first, lock toggle, DnD reparent
@@ -119,9 +121,9 @@ src/
         ├── PrintExportView.tsx        # 1:1 PDF / Direct Print & Image Export tab + live preview
         └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
 
-tests/                                 # Vitest unit suites (52 tests)
+tests/                                 # Vitest unit suites (59 tests)
   collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts, kle.test.ts,
-  operations.test.ts, presets.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts
+  operations.test.ts, presets.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
 ```
 
 ---
@@ -138,7 +140,7 @@ tests/                                 # Vitest unit suites (52 tests)
     - `Default`: side `2.6 mm`, top `0.5 mm`, bottom `3.5136 mm`, corner radius `1.325 mm`
     - `Cherry`: side `3 mm`, top `0.5 mm`, bottom `3.6 mm`, corner radius `1.375 mm`
   - Legend font: `google-sans-flex`, size `3.4` (`mm`), color `#1e2430`; Keycap color: `#e2e6ec`.
-  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1`, `ai03-kb-planner:clean-hash:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`, UI theme `"light"` (default on first load; toggleable to `"dark"` without affecting canvas color), Layers sidebar open `true`.
+  - Editor prefs (`localStorage` keys `ai03-kb-planner:autosave:v1`, `ai03-kb-planner:clean-hash:v1` & `ai03-kb-planner:prefs:v1`): nudge step `0.25U`, fine step `0.05U`, rotation step `15°`, collision mode `"unit"`, keycap min clearance `0.35 mm`, UI theme `"light"` (default on first load; toggleable to `"dark"` without affecting canvas color), Layers sidebar open `true`, scroll zoom sensitivity `1.0×` (`0.1`–`2.0` in `0.1` steps).
 
 ### Geometry, Transforms & Contours
 - **Coordinate system:** Y-down screen coordinates; positive rotation is **clockwise**.
