@@ -1,5 +1,9 @@
 # Keyboard Planner JSON File Format Specification (`schemaVersion: 1`)
 
+> [!WARNING]
+> As the app is in heavy development, the schema is undergoing active changes and additions.  
+> Please refrain from using this format in your app just yet unless you want to constantly rewrite your parser.  
+
 **Format identifier:** `"tool": "ai03-kb-planner"`, `"schemaVersion": 1`  
 **Recommended file extension:** `.kbplan.json`  
 **Media type / encoding:** `application/json`, UTF-8
