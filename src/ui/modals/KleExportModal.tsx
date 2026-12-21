@@ -180,11 +180,13 @@ export function KleExportModal(props: KleExportModalProps) {
                 group names, and locks are lost.
               </li>
               <li>
-                Coordinates and dimensions are rounded to 6 decimal places on a single uniform
-                unit grid (real-world millimeter pitch context is dropped).
+                Coordinates and dimensions are simplified to 6 decimal places on a single unit grid; context on real-world unit size is lost.
               </li>
               <li>
-                Unsupported properties are dropped or simplified: keycap insets &amp; corner
+                Keycap context is lost - each key is reduced down to a generic box without separation between unit bounds and keycap bounds.
+              </li>
+              <li>
+                Unsupported properties are dropped or simplified: keycap insets and corner
                 fillets, keytop geometry/shading, custom fonts, switch types, exact opacity
                 (collapsed to ghost), exact legend mm sizes (1–9 scale), and homing styles
                 (collapsed to standard nub).
@@ -205,7 +207,7 @@ export function KleExportModal(props: KleExportModalProps) {
             onChange={handleToggleAcceptRisks}
           />
           <Checkbox
-            label="Accept KLE export risks by default (also configurable in Options)"
+            label="Accept KLE export risks by default (configurable in the app options)"
             checked={acceptByDefault()}
             onChange={handleToggleAcceptByDefault}
           />
@@ -314,7 +316,7 @@ export function KleExportModal(props: KleExportModalProps) {
               onChange={setShiftToPositive}
             />
             <p class="pl-5 text-[11px] leading-snug text-text-muted">
-              Prevents keys with negative X/Y coordinates from clipping in KLE.
+              Both KLE itself and most apps which use its format expect positive coordinates only.<br/>This setting ensures that keys don't clip out of view in such apps.
               <Show
                 when={
                   shiftToPositive() &&
