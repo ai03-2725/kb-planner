@@ -21,6 +21,7 @@ With group nesting, per-group keypitch, free move with auto-snap, and real-time 
 - Usefulness beyond this tool
   - Export 1:1 PDFs to print onto paper for testing layouts in the real world
   - Export high-resolution images and vector graphics of layouts for guides and product diagrams
+  - Import/export KLE format for tool interoperability when needed
 
 ## Planned features
 - Export plate DXF files from key layout
