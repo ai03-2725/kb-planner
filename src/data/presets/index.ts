@@ -70,6 +70,18 @@ export const KEYBOARD_PRESETS: readonly KeyboardPresetMeta[] = [
     searchTerms: ["60", "standard"],
   },
   {
+    id: "numpad-6-row",
+    name: "Numpad - 6-Row",
+    file: "numpad-6-row.kbplan.json",
+    searchTerms: ["numpad"],
+  },
+  {
+    id: "numpad-5-row",
+    name: "Numpad - 5-Row",
+    file: "numpad-5-row.kbplan.json",
+    searchTerms: ["numpad"],
+  },
+  {
     id: "planck-original-19-00mm-keypitch",
     name: "Planck (Original 19.00mm keypitch)",
     file: "planck-original-19-00mm-keypitch.kbplan.json",
