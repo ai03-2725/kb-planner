@@ -371,8 +371,8 @@ export function PrintView() {
             </div>
             <p class="text-[11px] leading-snug text-text-muted">
               Browser print dialogs often apply automatic margins or &ldquo;Fit to Page&rdquo;
-              scaling that breaks 1:1 accuracy. Prefer True-Scale PDF printed at 100% / Actual
-              Size.
+              scaling which breaks 1:1 accuracy. Ideally print the true-scale PDF at 100% / actual
+              size.
             </p>
             <Button
               size="xs"
