@@ -1,4 +1,5 @@
 import { D, toDecimalStr } from "../engine/decimal";
+import { resolveArrowShortcut } from "./arrowShortcuts";
 import { editorStore } from "./editorStore";
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -36,6 +37,22 @@ export function registerGlobalShortcuts(): () => void {
         e.preventDefault();
         editorStore.commitMoveMode();
         return;
+      }
+      return;
+    }
+
+    // Arrow-key nudging & key resizing
+    const arrowAction = resolveArrowShortcut(
+      e,
+      editorStore.preferences(),
+      editorStore.selectedIds().length > 0,
+    );
+    if (arrowAction !== null) {
+      if (arrowAction.preventDefault) e.preventDefault();
+      if (arrowAction.type === "nudge") {
+        editorStore.nudgeSelected(arrowAction.dx, arrowAction.dy);
+      } else if (arrowAction.type === "resize") {
+        editorStore.resizeSelectedKeys(arrowAction.dw, arrowAction.dh);
       }
       return;
     }
@@ -97,31 +114,6 @@ export function registerGlobalShortcuts(): () => void {
         editorStore.duplicateSelected();
         return;
       }
-      return;
-    }
-
-    // Arrow-key nudging (Step / Shift=1U / Alt=Fine step)
-    if (
-      e.key === "ArrowLeft" ||
-      e.key === "ArrowRight" ||
-      e.key === "ArrowUp" ||
-      e.key === "ArrowDown"
-    ) {
-      if (editorStore.selectedIds().length === 0) return;
-      e.preventDefault();
-      const prefs = editorStore.preferences();
-      const step = e.shiftKey
-        ? D("1")
-        : e.altKey
-          ? D(prefs.fineNudgeStepU)
-          : D(prefs.nudgeStepU);
-      const negStep = toDecimalStr(step.neg());
-      const posStep = toDecimalStr(step);
-
-      if (e.key === "ArrowLeft") editorStore.nudgeSelected(negStep, "0");
-      else if (e.key === "ArrowRight") editorStore.nudgeSelected(posStep, "0");
-      else if (e.key === "ArrowUp") editorStore.nudgeSelected("0", negStep);
-      else if (e.key === "ArrowDown") editorStore.nudgeSelected("0", posStep);
       return;
     }
 

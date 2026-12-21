@@ -38,6 +38,7 @@ import {
   normalizeReparentNodeIds,
   nudgeNodes,
   reparentNodesToGroup,
+  resizeKeys,
   rotateNodes,
   ungroupGroup,
   willNodesReparentChangePitch,
@@ -707,6 +708,15 @@ function createEditorStore() {
     }
   };
 
+  const resizeSelectedKeys = (dwU: DecimalStr, dhU: DecimalStr) => {
+    const ids = validSelectedIds();
+    if (ids.length === 0) return;
+    const nextDoc = resizeKeys(doc(), ids, dwU, dhU);
+    if (nextDoc !== doc()) {
+      commitDoc(nextDoc, "Resize", "resize");
+    }
+  };
+
   const rotateSelected = (deltaDeg: DecimalStr) => {
     const ids = validSelectedIds();
     if (ids.length === 0) return;
@@ -1114,6 +1124,7 @@ function createEditorStore() {
     requestReparentNode,
     requestReparentNodes,
     nudgeSelected,
+    resizeSelectedKeys,
     rotateSelected,
     mirrorSelected,
     copySelected,

@@ -319,6 +319,7 @@ export function nudgeNodes(
   const dy = D(deltaYU);
   if (dx.isZero() && dy.isZero()) return doc;
 
+  let changed = false;
   const next = cloneDocument(doc);
   for (const id of nodeIds) {
     const node = next.nodes[id];
@@ -328,12 +329,72 @@ export function nudgeNodes(
     if (node.type === "key") {
       node.x = toDecimalStr(D(node.x).plus(dx));
       node.y = toDecimalStr(D(node.y).plus(dy));
+      changed = true;
     } else if (node.parentId !== null) {
       node.parentOriginX = toDecimalStr(D(node.parentOriginX).plus(dx));
       node.parentOriginY = toDecimalStr(D(node.parentOriginY).plus(dy));
+      changed = true;
     }
   }
-  return next;
+  return changed ? next : doc;
+}
+
+/**
+ * Resizes the base element of selected keys (and all descendant keys of selected
+ * non-root subgroups) by `(deltaWidthU, deltaHeightU)`.
+ * The root group and effectively locked keys/groups are skipped (unless `ignoreLocks` is true).
+ * Secondary elements and key X/Y coordinates are left untouched. Any dimension change
+ * that would produce a zero or negative width/height is skipped for that key.
+ * Returns the original `doc` reference if no key was modified.
+ */
+export function resizeKeys(
+  doc: KeyboardDocument,
+  nodeIds: readonly NodeId[],
+  deltaWidthU: DecimalStr,
+  deltaHeightU: DecimalStr,
+  options: { ignoreLocks?: boolean } = {},
+): KeyboardDocument {
+  const dw = D(deltaWidthU);
+  const dh = D(deltaHeightU);
+  if (dw.isZero() && dh.isZero()) return doc;
+
+  const targetKeyIds = new Set<NodeId>();
+  for (const id of nodeIds) {
+    const node = doc.nodes[id];
+    if (!node) continue;
+    if (node.type === "key") {
+      targetKeyIds.add(id);
+    } else if (node.parentId !== null) {
+      for (const keyId of collectDescendantKeyIds(doc, id)) {
+        targetKeyIds.add(keyId);
+      }
+    }
+  }
+  if (targetKeyIds.size === 0) return doc;
+
+  let changed = false;
+  const next = cloneDocument(doc);
+  for (const id of targetKeyIds) {
+    const node = next.nodes[id];
+    if (!node || node.type !== "key") continue;
+    if (!options.ignoreLocks && isNodeEffectivelyLocked(next, id)) continue;
+
+    if (!dw.isZero()) {
+      const nextWidth = D(node.width).plus(dw);
+      if (nextWidth.gt(ZERO)) {
+        node.width = toDecimalStr(nextWidth);
+        changed = true;
+      }
+    }
+    if (!dh.isZero()) {
+      const nextHeight = D(node.height).plus(dh);
+      if (nextHeight.gt(ZERO)) {
+        node.height = toDecimalStr(nextHeight);
+        changed = true;
+      }
+    }
+  }
+  return changed ? next : doc;
 }
 
 /**

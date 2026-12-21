@@ -756,7 +756,7 @@ export function DetailsPane() {
                         disabled={isMixedType()}
                         positiveOnly
                         suffix="U"
-                        step="0.25"
+                        step={moveStep()}
                         onStep={(delta) =>
                           mutateSelected(
                             (n) => {
@@ -781,7 +781,7 @@ export function DetailsPane() {
                         disabled={isMixedType()}
                         positiveOnly
                         suffix="U"
-                        step="0.25"
+                        step={moveStep()}
                         onStep={(delta) =>
                           mutateSelected(
                             (n) => {
@@ -874,7 +874,7 @@ export function DetailsPane() {
                           mixed={keySecW().mixed}
                           positiveOnly
                           suffix="U"
-                          step="0.25"
+                          step={moveStep()}
                           onStep={(delta) =>
                             mutateSelected(
                               (n) => {
@@ -900,7 +900,7 @@ export function DetailsPane() {
                           mixed={keySecH().mixed}
                           positiveOnly
                           suffix="U"
-                          step="0.25"
+                          step={moveStep()}
                           onStep={(delta) =>
                             mutateSelected(
                               (n) => {

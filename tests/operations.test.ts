@@ -14,6 +14,7 @@ import {
   nudgeNodes,
   reparentGroupToGroup,
   reparentNodesToGroup,
+  resizeKeys,
   rotateNodes,
   ungroupGroup,
   willNodesReparentChangePitch,
@@ -240,6 +241,133 @@ describe("document operations", () => {
 
     // No-op when only locked nodes / root group are selected returns original doc reference
     expect(rotateNodes(doc, [kLocked.keyId, grpLocked.groupId, doc.rootGroupId], "15")).toBe(doc);
+  });
+
+  it("resizes unlocked selected keys and recurses into non-root subgroups while skipping root, locked items, secondary elements, and non-positive sizes", () => {
+    let doc = createEmptyDocument();
+    const kNormal = addKeyToGroup(doc, doc.rootGroupId, { x: "0", y: "0", width: "1", height: "1" });
+    doc = kNormal.doc;
+    const kExactStep = addKeyToGroup(doc, doc.rootGroupId, { x: "1", y: "0", width: "0.25", height: "0.25" });
+    doc = kExactStep.doc;
+    const kSmallerThanStep = addKeyToGroup(doc, doc.rootGroupId, { x: "2", y: "0", width: "0.2", height: "0.1" });
+    doc = kSmallerThanStep.doc;
+    const kLocked = addKeyToGroup(doc, doc.rootGroupId, { x: "3", y: "0", width: "2", height: "2", locked: true });
+    doc = kLocked.doc;
+
+    const grp = addGroupToGroup(doc, doc.rootGroupId, "Sub");
+    doc = grp.doc;
+    const kInSub = addKeyToGroup(doc, grp.groupId, { x: "0.5", y: "1", width: "1.5", height: "1" });
+    doc = kInSub.doc;
+    const kLockedInSub = addKeyToGroup(doc, grp.groupId, {
+      x: "2",
+      y: "1",
+      width: "1",
+      height: "1",
+      locked: true,
+    });
+    doc = kLockedInSub.doc;
+
+    const nestedGrp = addGroupToGroup(doc, grp.groupId, "NestedSub");
+    doc = nestedGrp.doc;
+    const kInNestedSub = addKeyToGroup(doc, nestedGrp.groupId, { x: "0", y: "0", width: "1", height: "2" });
+    doc = kInNestedSub.doc;
+
+    const lockedNestedGrp = addGroupToGroup(doc, grp.groupId, "LockedNestedSub", { locked: true });
+    doc = lockedNestedGrp.doc;
+    const kInLockedNested = addKeyToGroup(doc, lockedNestedGrp.groupId, {
+      x: "0",
+      y: "0",
+      width: "1.25",
+      height: "1",
+    });
+    doc = kInLockedNested.doc;
+
+    const lockedGrp = addGroupToGroup(doc, doc.rootGroupId, "LockedSub", { locked: true });
+    doc = lockedGrp.doc;
+    const kInLockedSub = addKeyToGroup(doc, lockedGrp.groupId, { x: "0", y: "0", width: "1.5", height: "1" });
+    doc = kInLockedSub.doc;
+
+    const emptyGrp = addGroupToGroup(doc, doc.rootGroupId, "EmptySub");
+    doc = emptyGrp.doc;
+
+    // Special key with secondary element
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    const iso = createSpecialKeyNode(root.id, "iso-enter", "4", "0");
+    root.childIds.push(iso.id);
+    doc.nodes[iso.id] = iso;
+    const origSecondary = structuredClone(iso.secondary);
+
+    // Increment width by 0.25U across keys, subgroups, nested subgroups, overlapping selections, locked items, and root
+    const widened = resizeKeys(
+      doc,
+      [
+        kNormal.keyId,
+        kLocked.keyId,
+        grp.groupId,
+        nestedGrp.groupId, // overlaps with grp -> must not double-resize kInNestedSub
+        kInSub.keyId, // overlaps with grp -> must not double-resize kInSub
+        lockedGrp.groupId,
+        doc.rootGroupId,
+        iso.id,
+      ],
+      "0.25",
+      "0",
+    );
+    expect((widened.nodes[kNormal.keyId] as KeyNode).width).toBe("1.25");
+    expect((widened.nodes[kNormal.keyId] as KeyNode).height).toBe("1");
+    expect((widened.nodes[kNormal.keyId] as KeyNode).x).toBe("0");
+    expect((widened.nodes[kNormal.keyId] as KeyNode).y).toBe("0");
+    expect((widened.nodes[kLocked.keyId] as KeyNode).width).toBe("2");
+    // Descendants of unlocked subgroup resized once, X/Y untouched
+    expect((widened.nodes[kInSub.keyId] as KeyNode).width).toBe("1.75");
+    expect((widened.nodes[kInSub.keyId] as KeyNode).x).toBe("0.5");
+    expect((widened.nodes[kInSub.keyId] as KeyNode).y).toBe("1");
+    expect((widened.nodes[kInNestedSub.keyId] as KeyNode).width).toBe("1.25");
+    // Locked key inside unlocked subgroup and keys in locked subgroups stay untouched
+    expect((widened.nodes[kLockedInSub.keyId] as KeyNode).width).toBe("1");
+    expect((widened.nodes[kInLockedNested.keyId] as KeyNode).width).toBe("1.25");
+    expect((widened.nodes[kInLockedSub.keyId] as KeyNode).width).toBe("1.5");
+    // Unselected root child (kExactStep) was NOT resized even though rootGroupId was passed
+    expect((widened.nodes[kExactStep.keyId] as KeyNode).width).toBe("0.25");
+    // ISO Enter base width changed, secondary left untouched
+    expect((widened.nodes[iso.id] as KeyNode).width).toBe("1.5");
+    expect((widened.nodes[iso.id] as KeyNode).secondary).toEqual(origSecondary);
+
+    // Increment height by 0.25U on subgroup
+    const taller = resizeKeys(doc, [grp.groupId], "0", "0.25");
+    expect((taller.nodes[kInSub.keyId] as KeyNode).height).toBe("1.25");
+    expect((taller.nodes[kInNestedSub.keyId] as KeyNode).height).toBe("2.25");
+    expect((taller.nodes[kLockedInSub.keyId] as KeyNode).height).toBe("1");
+    expect((taller.nodes[kInLockedNested.keyId] as KeyNode).height).toBe("1");
+
+    // Decrement width by 0.25U: kNormal shrinks, kExactStep (=== step) & kSmallerThanStep (< step) are skipped
+    const narrowed = resizeKeys(
+      doc,
+      [kNormal.keyId, kExactStep.keyId, kSmallerThanStep.keyId],
+      "-0.25",
+      "0",
+    );
+    expect((narrowed.nodes[kNormal.keyId] as KeyNode).width).toBe("0.75");
+    expect((narrowed.nodes[kExactStep.keyId] as KeyNode).width).toBe("0.25");
+    expect((narrowed.nodes[kSmallerThanStep.keyId] as KeyNode).width).toBe("0.2");
+
+    // Decrement height by 0.25U: kNormal shrinks, kExactStep & kSmallerThanStep skipped
+    const shorter = resizeKeys(
+      doc,
+      [kNormal.keyId, kExactStep.keyId, kSmallerThanStep.keyId],
+      "0",
+      "-0.25",
+    );
+    expect((shorter.nodes[kNormal.keyId] as KeyNode).height).toBe("0.75");
+    expect((shorter.nodes[kExactStep.keyId] as KeyNode).height).toBe("0.25");
+    expect((shorter.nodes[kSmallerThanStep.keyId] as KeyNode).height).toBe("0.1");
+
+    // No-op returns exact original doc reference (no undo entry should be pushed)
+    expect(resizeKeys(doc, [doc.rootGroupId], "0.25", "0")).toBe(doc);
+    expect(resizeKeys(doc, [emptyGrp.groupId], "0.25", "0")).toBe(doc);
+    expect(resizeKeys(doc, [lockedGrp.groupId, kLocked.keyId, kInLockedSub.keyId], "0.25", "0")).toBe(doc);
+    expect(resizeKeys(doc, [kExactStep.keyId, kSmallerThanStep.keyId], "-0.25", "0")).toBe(doc);
+    expect(resizeKeys(doc, [kExactStep.keyId, kSmallerThanStep.keyId], "0", "-0.25")).toBe(doc);
   });
 
   it("persists group cosmetic and manufacturing overrides onto ungrouped keys and subgroups without overwriting child overrides", () => {

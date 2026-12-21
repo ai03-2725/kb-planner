@@ -176,11 +176,11 @@ export function Toolbar() {
               <div class="flex flex-col gap-0.5">
                 <span class="text-xs font-semibold text-text">Step Increments</span>
                 <span class="text-[10px] text-text-muted">
-                  Used by arrow-key nudging, Move Mode grid snap, and detail steppers.
+                  Used by arrow-key nudging, key resizing, Move Mode grid snap, and detail steppers.
                 </span>
               </div>
 
-              <FieldWrapper label="Nudge Step (Arrow Keys / Grid Snap)">
+              <FieldWrapper label="Default Step (Arrows / Shift+Arrows / Grid Snap)">
                 <DecimalInput
                   value={editorStore.preferences().nudgeStepU}
                   positiveOnly
@@ -189,7 +189,7 @@ export function Toolbar() {
                 />
               </FieldWrapper>
 
-              <FieldWrapper label="Fine Nudge Step (Alt / Option + Arrow)">
+              <FieldWrapper label="Fine Step (Alt+Arrows / Shift+Alt+Arrows)">
                 <DecimalInput
                   value={editorStore.preferences().fineNudgeStepU}
                   positiveOnly
@@ -208,7 +208,9 @@ export function Toolbar() {
               </FieldWrapper>
 
               <p class="border-t border-border pt-2 text-[10px] leading-snug text-text-muted">
-                Tip: Hold <strong class="text-text">Shift + Arrow</strong> to nudge by 1U.
+                Tip: Hold <strong class="text-text">Ctrl/Cmd + Arrow</strong> to nudge by 1U,{" "}
+                <strong class="text-text">Shift + Arrow</strong> to resize keys, or{" "}
+                <strong class="text-text">Shift + Alt + Arrow</strong> for fine resize.
               </p>
             </div>
           )}
