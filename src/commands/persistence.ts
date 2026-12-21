@@ -75,6 +75,10 @@ export function loadEditorPreferences(): EditorPreferences {
       ...DEFAULT_EDITOR_PREFERENCES,
       ...parsed,
       uiTheme: parsed.uiTheme === "dark" ? "dark" : "light",
+      acceptKleExportRisksByDefault:
+        typeof parsed.acceptKleExportRisksByDefault === "boolean"
+          ? parsed.acceptKleExportRisksByDefault
+          : DEFAULT_EDITOR_PREFERENCES.acceptKleExportRisksByDefault,
       layersSidebarOpen:
         typeof parsed.layersSidebarOpen === "boolean"
           ? parsed.layersSidebarOpen

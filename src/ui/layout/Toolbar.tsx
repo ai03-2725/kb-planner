@@ -302,6 +302,14 @@ export function Toolbar() {
                   }
                 />
 
+                <Checkbox
+                  label="Accept KLE export risks by default"
+                  checked={editorStore.preferences().acceptKleExportRisksByDefault}
+                  onChange={(checked) =>
+                    editorStore.updatePreferences({ acceptKleExportRisksByDefault: checked })
+                  }
+                />
+
                 <FieldWrapper label="When deleting all keys in a non-root group">
                   <Select<EmptyGroupBehavior>
                     value={editorStore.preferences().emptyGroupBehavior}
@@ -371,6 +379,13 @@ export function Toolbar() {
               icon: "download-simple",
               description: "Useful for final exports",
               onSelect: () => editorStore.exportJsonToFile(false),
+            },
+            {
+              id: "export-kle",
+              label: "Export KLE...",
+              icon: "download-simple",
+              description: "Lossy Keyboard Layout Editor JSON or raw data",
+              onSelect: () => editorStore.openKleExportModal(),
             },
             {
               id: "print",

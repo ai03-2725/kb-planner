@@ -17,7 +17,7 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Collision & Clearance Checking:** `Unit Bounds` (default), `Keycap Clearance` (configurable `mm` threshold, default `0.35 mm`), or `None`, with always-visible status dialog (green when clean, expandable red/orange issue list with click-to-jump), live 2-key clearance calipers, and mode-aware live clearance feedback during `M` Move Mode.
 - **Interactive Editor:** 60fps Canvas 2D viewport (scroll zoom, middle/`Space+drag` pan, marquee-only canvas drag with CAD L→R enclosed / R→L crossing selection, double-click/Enter group isolation with breadcrumbs + dotted box), Affinity-style Layer Tree (subgroups first, padlock toggles, drag-reparenting with cross-pitch conversion warning modal), 3-tab Bottom Details Pane (`Physical`, `Cosmetic`, `Manufacturing Options`), `M` Move Mode (auto-anchor delta with exact `decimal.js` grid/corner/edge/center snapping + `Shift` free-form), H/V mirroring, copy/paste/duplicate, undo/redo with coalescing, `localStorage` autosave.
 - **Legends, Fonts & Symbols:** 12-position legends with CSS `break-word` wrapping and `\n` / `Enter` forced line breaks (no horizontal squishing), homing indicators (`none | bar | dot | scoop`), curated self-hosted fonts (`Google Sans Flex` pre-instanced static `ROND=100`, `Inter`, `Outfit`, `LINE Seed JP`, `Noto Sans` + `Noto Sans Symbols / Symbols 2 / Math`), and portaled Unicode keyboard glyph picker.
-- **Import, Export, Print, Presets & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters), **New Project** modal with blank layout + searchable lazy-loaded built-in presets (`Load preset grouped` / `Load preset ungrouped` via reusable bottom-up `flattenDocument`), always-on **Unsaved Changes** overwrite safeguard (64-bit FNV-1a dirty-state hash persisted alongside autosave) gating New Project and JSON/KLE imports, separate **Print** and **Image Export** workspace views (both accessible from the top navbar workspace switcher and the Export JSON split-button dropdown, each with a toggle to exclude keys/groups marked `Ignore for manufacturing outputs`), PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
+- **Import, Export, Print, Presets & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters) and lossy KLE exporter (`src/exporters/kle.ts` + `KleExportModal.tsx`, accessible from the Export JSON split-button dropdown with lossy-risk confirmation & persisted "accept by default" preference in Options, Choice 1 arbitrary root-pitch vs. Choice 2 `19.05 mm` rescaling, positive-coordinate shifting, `ignoreForManufacturing` decal vs. exclude toggle, rotated-cluster grouping with 6-decimal cursor-compensated precision, and both `.kle.json` download and KLE `"Raw data"` clipboard copy), **New Project** modal with blank layout + searchable lazy-loaded built-in presets (`Load preset grouped` / `Load preset ungrouped` via reusable bottom-up `flattenDocument`), always-on **Unsaved Changes** overwrite safeguard (64-bit FNV-1a dirty-state hash persisted alongside autosave) gating New Project and JSON/KLE imports, separate **Print** and **Image Export** workspace views (both accessible from the top navbar workspace switcher and the Export JSON split-button dropdown, each with a toggle to exclude keys/groups marked `Ignore for manufacturing outputs`), PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
 
 ### Planned Future Work (Post-v1)
 - **Manufacturing tabs:** Plate/PCB generation, switch orientations (`0°/90°/180°/270°`), stabilizers, custom/offset switch stems (e.g., 6U off-center spacebars), additional keytop presets, and optional adaptive legend sizing for single-char vs. multi-char legends.
@@ -31,7 +31,7 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
 - **Commands:**
   - `pnpm dev` — start Vite dev server
-  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**11 files, 61 tests**)
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**12 files, 77 tests**)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
 
@@ -74,6 +74,8 @@ src/
 │   └── persistence.ts                 # Debounced localStorage autosave, 64-bit dirty-state hash, & EditorPreferences storage
 ├── importers/
 │   └── kle.ts                         # Exact Decimal + JSON5 KLE importer (fixes rx/ry bug, auto-subgroups)
+├── exporters/
+│   └── kle.ts                         # Lossy KLE JSON & Raw Data exporter (cluster grouping, 6-dec cursor compensation)
 ├── fonts/
 │   ├── fontStacks.ts                  # Curated font catalog, CSS stacks, static TTF URLs
 │   ├── registry.ts                    # On-demand CSS font loader, opentype.js font & fallback cache
@@ -117,15 +119,16 @@ src/
     │   ├── LayerTree.tsx              # Right collapsible 231px Layers Browser: subgroups first, lock toggle, DnD reparent
     │   └── DetailsPane.tsx            # Persistent 240px 3-tab bottom inspector + steppers + keytop presets
     └── modals/
-        ├── EditorModals.tsx           # NewProject (blank + preset picker), UnsavedChanges safeguard, SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError
+        ├── EditorModals.tsx           # NewProject (blank + preset picker), UnsavedChanges safeguard, SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError, KleExport
+        ├── KleExportModal.tsx         # Lossy KLE export modal (risk confirmation, Choice 1/2 scaling, shift/decal toggles, Raw Data copy & JSON download)
         ├── exportViewShared.ts        # Shared target group option builder, filename helper, and key count summary for Print & Image Export
         ├── PrintView.tsx              # 1:1 PDF / Direct Print workspace + live tiled preview + Ignore-for-manufacturing exclusion toggle
         ├── ImageExportView.tsx        # Raster/SVG Image Export workspace + live preview + Ignore-for-manufacturing exclusion toggle
         └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
 
-tests/                                 # Vitest unit suites (61 tests)
+tests/                                 # Vitest unit suites (77 tests)
   collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts, kle.test.ts,
-  operations.test.ts, presets.test.ts, serialize.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
+  operations.test.ts, presets.test.ts, serialize.test.ts, shortcuts.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
 
 docs/
   kbplan-json-format.md                # Public human- & agent-readable spec for .kbplan.json (schemaVersion 1); keep in sync with src/model/

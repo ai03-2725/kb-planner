@@ -79,6 +79,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   collisionMode: "unit",
   keycapMinClearanceMm: "0.35",
   confirmDeleteGroup: true,
+  acceptKleExportRisksByDefault: false,
   emptyGroupBehavior: "ask",
   activeDetailsTab: "physical",
   uiTheme: "light",

@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # Skills from npm packages
 .agents/skills/*
+
+# Local notes for AI agents
+ai-context/99-ai-notes

@@ -56,8 +56,10 @@ import {
   pickNearestSelectionAnchor,
   type SelectionAnchor,
 } from "../engine/snapping";
+import { exportKle, type KleExportOptions } from "../exporters/kle";
 import { importKleJson } from "../importers/kle";
 import { deserializeDocument, serializeDocument } from "../model/serialize";
+import { sanitizeFilename, triggerBlobDownload } from "../render/exportCommon";
 import type {
   DecimalStr,
   EditorPreferences,
@@ -99,7 +101,8 @@ export type PendingModal =
       targetPitch: string;
       onConfirm: () => void;
     }
-  | { type: "import-error"; message: string; looksLikeKle?: boolean; rawText?: string };
+  | { type: "import-error"; message: string; looksLikeKle?: boolean; rawText?: string }
+  | { type: "export-kle" };
 
 export interface ClipboardPayload {
   sourceGroupId: NodeId;
@@ -936,6 +939,50 @@ function createEditorStore() {
     showToast("Exported Keyboard Planner JSON");
   };
 
+  const openKleExportModal = () => {
+    setPendingModal({ type: "export-kle" });
+  };
+
+  const exportKleToFile = (options: Partial<KleExportOptions>) => {
+    const currentDoc = doc();
+    const res = exportKle(currentDoc, options);
+    const safeName = sanitizeFilename(currentDoc.name);
+    const blob = new Blob([res.json], { type: "application/json" });
+    triggerBlobDownload(blob, `${safeName}.kle.json`);
+    // Intentionally do NOT call markDocumentClean: KLE export is lossy and does not
+    // replace saving the full-fidelity .kbplan.json project.
+    showToast(`Exported KLE JSON (${res.stats.keyCount} ${res.stats.keyCount === 1 ? "key" : "keys"})`);
+  };
+
+  const copyKleRawDataToClipboard = async (
+    options: Partial<KleExportOptions>,
+  ): Promise<boolean> => {
+    const currentDoc = doc();
+    const res = exportKle(currentDoc, options);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(res.rawData);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = res.rawData;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (!copied) throw new Error("Copy command rejected");
+      }
+      showToast(
+        `Copied KLE raw data to clipboard (${res.stats.keyCount} ${res.stats.keyCount === 1 ? "key" : "keys"})`,
+      );
+      return true;
+    } catch {
+      showToast("Failed to copy KLE raw data to clipboard", 3600);
+      return false;
+    }
+  };
+
   const requestNewProject = () => {
     guardUnsavedChanges("start a new project", () => {
       setPendingModal({ type: "new-project" });
@@ -1137,6 +1184,9 @@ function createEditorStore() {
     importKleText,
     exportJsonText,
     exportJsonToFile,
+    openKleExportModal,
+    exportKleToFile,
+    copyKleRawDataToClipboard,
     requestNewProject,
     startBlankProject,
     loadPreset,

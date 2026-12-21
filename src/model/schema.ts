@@ -182,6 +182,7 @@ export interface EditorPreferences {
   collisionMode: CollisionMode;
   keycapMinClearanceMm: DecimalStr;
   confirmDeleteGroup: boolean;
+  acceptKleExportRisksByDefault: boolean;
   emptyGroupBehavior: EmptyGroupBehavior;
   activeDetailsTab: DetailsTab;
   uiTheme: UiTheme;

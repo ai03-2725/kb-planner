@@ -14,6 +14,7 @@ import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
 import { Modal } from "../primitives/Modal";
 import { PhIcon } from "../primitives/PhIcon";
+import { KleExportModal } from "./KleExportModal";
 
 interface SpecialKeyPreviewData {
   viewBox: string;
@@ -543,6 +544,9 @@ export function EditorModals() {
           );
         }}
       </Show>
+
+      {/* Lossy KLE Export Modal */}
+      <KleExportModal open={modal()?.type === "export-kle"} onClose={close} />
     </>
   );
 }
