@@ -422,16 +422,27 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
       useLocalGroupOrientation: true,
     });
 
-    const dxf = exportPlateDxf(plate);
-    expect(dxf).toContain("$INSUNITS\n70\n4");
-    expect(dxf).toContain("$MEASUREMENT\n70\n1");
-    expect(dxf).toContain("OUTLINE");
-    expect(dxf).toContain("SWITCHES");
-    expect(dxf).toContain("STABILIZERS");
-    expect(dxf).toContain("\nLINE\n");
-    expect(dxf).toContain("\nARC\n");
+    // Default DXF export merges all outlines and cutouts into a single layer ("0")
+    const dxfMerged = exportPlateDxf(plate);
+    expect(dxfMerged).toContain("$INSUNITS\n70\n4");
+    expect(dxfMerged).toContain("$MEASUREMENT\n70\n1");
+    expect(dxfMerged).toContain("TABLE\n2\nLAYER\n70\n1\n0\nLAYER\n2\n0\n");
+    expect(dxfMerged).not.toContain("\nOUTLINE\n");
+    expect(dxfMerged).not.toContain("\nSWITCHES\n");
+    expect(dxfMerged).not.toContain("\nSTABILIZERS\n");
+    expect(dxfMerged).toContain("\nLINE\n8\n0\n");
+    expect(dxfMerged).toContain("\nARC\n8\n0\n");
     // Bottom edge of 1U key (y = +19.05 in Y-down) maps to y = -19.05 in Y-up DXF
-    expect(dxf).toContain("-19.05");
+    expect(dxfMerged).toContain("-19.05");
+
+    // Separated DXF export emits OUTLINE, SWITCHES, and STABILIZERS layers
+    const dxfSeparated = exportPlateDxf(plate, { layerMode: "separated" });
+    expect(dxfSeparated).toContain("OUTLINE");
+    expect(dxfSeparated).toContain("SWITCHES");
+    expect(dxfSeparated).toContain("STABILIZERS");
+    expect(dxfSeparated).toContain("\nLINE\n");
+    expect(dxfSeparated).toContain("\nARC\n");
+    expect(dxfSeparated).toContain("-19.05");
 
     const svg = exportPlateSvg(plate);
     expect(svg).toContain('width="38.1mm"');
@@ -945,9 +956,11 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect(b625.minY).toBeCloseTo(-4.15, 5);
     expect(b625.maxY).toBeCloseTo(9.9, 5);
 
-    // Full plate build defaults to choc-v2-plate-a and merges cleanly with 14×14 mm switch cutout
+    // Full plate build with choc-v2-plate-a merges cleanly with 14×14 mm switch cutout
     let doc = createEmptyDocument("Choc V2 Var A 2U");
-    (doc.nodes[doc.rootGroupId] as GroupNode).switchType = "Kailh Choc V2 (CPG135301)";
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    root.switchType = "Kailh Choc V2 (CPG135301)";
+    root.stabilizerType = "choc-v2-plate-a";
     doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
     const plate = await buildPlateGeometry(doc, null, {
       targetGroupId: doc.rootGroupId,

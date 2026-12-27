@@ -53,6 +53,9 @@ export type LegendFontId = (typeof ALL_LEGEND_FONTS)[number];
 export const ALL_PLATE_OUTLINE_MODES = ["bounding-box", "tight", "none"] as const;
 export type PlateOutlineMode = (typeof ALL_PLATE_OUTLINE_MODES)[number];
 
+export const ALL_DXF_LAYER_MODES = ["merged", "separated"] as const;
+export type DxfLayerMode = (typeof ALL_DXF_LAYER_MODES)[number];
+
 export interface PlateGenPreferences {
   outlineMode: PlateOutlineMode;
   outlinePaddingMm: DecimalStr;
@@ -60,6 +63,7 @@ export interface PlateGenPreferences {
   convexFilletMm: DecimalStr;
   kerfMm: DecimalStr;
   combineCutouts: boolean;
+  dxfLayerMode: DxfLayerMode;
   useLocalGroupOrientation: boolean;
   showKeyOverlay: boolean;
   showStabDirection: boolean;

@@ -9,6 +9,7 @@ import {
 import { collectDescendantKeyIds, resolveKeyAttributes } from "../../model/resolve";
 import {
   ALL_SWITCH_TYPES,
+  type DxfLayerMode,
   type KeyNode,
   type NodeId,
   type PlateOutlineMode,
@@ -508,7 +509,7 @@ export function PlateGenView() {
   const handleDownloadDxf = () => {
     const plate = plateResult();
     if (!plate || plate.includedKeyCount === 0) return;
-    const dxf = exportPlateDxf(plate);
+    const dxf = exportPlateDxf(plate, { layerMode: platePrefs().dxfLayerMode });
     const base = getExportBaseFilename(editorStore.doc(), validTargetGroupId());
     const filename = `${base}-plate-${formatPlateFilenameTimestamp()}.dxf`;
     triggerBlobDownload(new Blob([dxf], { type: "application/dxf" }), filename);
@@ -695,7 +696,7 @@ export function PlateGenView() {
               onChange={(combineCutouts) => updatePlatePrefs({ combineCutouts })}
             />
             <span class="pl-5.5 text-[10px] leading-snug text-text-muted">
-              Merges overlapping switch and stabilizer cutouts into unified contours. Leave off to keep separate CAD layers.
+              Merges overlapping switch and stabilizer cutouts into unified contours. Leave off to keep separate switch and stabilizer contours.
             </span>
           </div>
         </div>
@@ -725,6 +726,20 @@ export function PlateGenView() {
 
         {/* Summary & Download Buttons */}
         <div class="flex flex-col gap-3">
+          <FieldWrapper
+            label="DXF Layers"
+            helpTooltip="Merged places all outlines and cutouts onto a single layer (recommended for Fusion and similar CAD suits to import everything into one sketch). Separated places outlines, switches, and stabilizers on distinct CAD layers."
+          >
+            <Select<DxfLayerMode>
+              value={platePrefs().dxfLayerMode}
+              options={[
+                { value: "merged", label: "Single Layer (Merged)" },
+                { value: "separated", label: "Separated (Outline / Switches / Stabs)" },
+              ]}
+              onChange={(dxfLayerMode) => updatePlatePrefs({ dxfLayerMode })}
+            />
+          </FieldWrapper>
+
           <div class="flex flex-col gap-1 rounded-[4px] border border-border bg-panel-elevated p-2.5 text-[11px] text-text-muted">
             <div class="flex justify-between">
               <span>Reference Size:</span>

@@ -1,5 +1,15 @@
+import type { DxfLayerMode } from "../model/schema";
 import type { ContourPath } from "../render/types";
 import type { PlateBuildResult } from "./types";
+
+export interface ExportPlateDxfOptions {
+  /**
+   * Controls DXF layer organization:
+   * - `"merged"` (default): emits all geometry onto a single `0` layer (cleanest for Fusion 360 and similar CAD importers).
+   * - `"separated"`: emits semantic layers (`OUTLINE`, plus `CUTOUTS` when combined or `SWITCHES` / `STABILIZERS` when separate).
+   */
+  layerMode?: DxfLayerMode;
+}
 
 const RAD_TO_DEG = 180 / Math.PI;
 
@@ -70,10 +80,15 @@ function emitContourEntities(lines: string[], contour: ContourPath, layer: strin
 
 /**
  * Serializes a built plate into an AutoCAD R12-compatible metric ASCII DXF file
- * with `$INSUNITS = 4` (mm), `$MEASUREMENT = 1` (metric), semantic layers,
+ * with `$INSUNITS = 4` (mm), `$MEASUREMENT = 1` (metric), configurable layer
+ * organization (`"merged"` single layer by default, or `"separated"` semantic layers),
  * exact `LINE` + `ARC` entities, and synchronized `(0, 0)` origin (Y-flipped to Y-up).
  */
-export function exportPlateDxf(plate: PlateBuildResult): string {
+export function exportPlateDxf(
+  plate: PlateBuildResult,
+  options: ExportPlateDxfOptions = {},
+): string {
+  const layerMode: DxfLayerMode = options.layerMode ?? "merged";
   const lines: string[] = [];
 
   // HEADER
@@ -114,16 +129,21 @@ export function exportPlateDxf(plate: PlateBuildResult): string {
   pushPair(lines, 40, "0");
   pushPair(lines, 0, "ENDTAB");
 
-  const layerCount = plate.combineCutouts ? 2 : 3;
   pushPair(lines, 0, "TABLE");
   pushPair(lines, 2, "LAYER");
-  pushPair(lines, 70, layerCount);
-  emitLayerDef(lines, "OUTLINE", 7);
-  if (plate.combineCutouts) {
-    emitLayerDef(lines, "CUTOUTS", 1);
+  if (layerMode === "merged") {
+    pushPair(lines, 70, 1);
+    emitLayerDef(lines, "0", 7);
   } else {
-    emitLayerDef(lines, "SWITCHES", 1);
-    emitLayerDef(lines, "STABILIZERS", 5);
+    const layerCount = plate.combineCutouts ? 2 : 3;
+    pushPair(lines, 70, layerCount);
+    emitLayerDef(lines, "OUTLINE", 7);
+    if (plate.combineCutouts) {
+      emitLayerDef(lines, "CUTOUTS", 1);
+    } else {
+      emitLayerDef(lines, "SWITCHES", 1);
+      emitLayerDef(lines, "STABILIZERS", 5);
+    }
   }
   pushPair(lines, 0, "ENDTAB");
   pushPair(lines, 0, "ENDSEC");
@@ -133,16 +153,18 @@ export function exportPlateDxf(plate: PlateBuildResult): string {
   pushPair(lines, 2, "ENTITIES");
 
   for (const outline of plate.outlines) {
-    emitContourEntities(lines, outline, "OUTLINE");
+    emitContourEntities(lines, outline, layerMode === "merged" ? "0" : "OUTLINE");
   }
 
   for (const cutout of plate.cutouts) {
     const layer =
-      cutout.category === "combined"
-        ? "CUTOUTS"
-        : cutout.category === "stabilizer"
-          ? "STABILIZERS"
-          : "SWITCHES";
+      layerMode === "merged"
+        ? "0"
+        : cutout.category === "combined"
+          ? "CUTOUTS"
+          : cutout.category === "stabilizer"
+            ? "STABILIZERS"
+            : "SWITCHES";
     emitContourEntities(lines, cutout.contour, layer);
   }
 

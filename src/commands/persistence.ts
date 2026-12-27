@@ -4,7 +4,9 @@ import {
 } from "../model/defaults";
 import { deserializeDocument, serializeDocument } from "../model/serialize";
 import {
+  ALL_DXF_LAYER_MODES,
   ALL_PLATE_OUTLINE_MODES,
+  type DxfLayerMode,
   type EditorPreferences,
   type KeyboardDocument,
   type PlateOutlineMode,
@@ -104,6 +106,11 @@ export function loadEditorPreferences(): EditorPreferences {
           (ALL_PLATE_OUTLINE_MODES as readonly string[]).includes(parsed.plateGen.outlineMode)
             ? (parsed.plateGen.outlineMode as PlateOutlineMode)
             : DEFAULT_PLATE_GEN_PREFERENCES.outlineMode,
+        dxfLayerMode:
+          parsed.plateGen?.dxfLayerMode &&
+          (ALL_DXF_LAYER_MODES as readonly string[]).includes(parsed.plateGen.dxfLayerMode)
+            ? (parsed.plateGen.dxfLayerMode as DxfLayerMode)
+            : DEFAULT_PLATE_GEN_PREFERENCES.dxfLayerMode,
       },
     };
   } catch {

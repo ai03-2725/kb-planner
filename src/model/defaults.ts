@@ -102,6 +102,7 @@ export const DEFAULT_PLATE_GEN_PREFERENCES: PlateGenPreferences = {
   convexFilletMm: "0.25",
   kerfMm: "0",
   combineCutouts: false,
+  dxfLayerMode: "merged",
   useLocalGroupOrientation: true,
   showKeyOverlay: true,
   showStabDirection: true,
