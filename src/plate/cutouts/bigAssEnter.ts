@@ -2,6 +2,8 @@ import { D, type PrecDecimalValue } from "../../engine/decimal";
 import type { SecondaryElement } from "../../model/schema";
 
 export interface BigAssEnterLayoutU {
+  /** Center of the 1.5×2U right vertical column relative to key base center, in U. */
+  columnCenterOffsetU: { x: PrecDecimalValue; y: PrecDecimalValue };
   /** Top 1.5U pipe switch center offset from key base center, in U. */
   topSwitchOffsetU: { x: PrecDecimalValue; y: PrecDecimalValue };
   /** Bottom 2.25U enter switch & stabilizer center offset from key base center, in U. */
@@ -41,6 +43,7 @@ export function detectBigAssEnterLayout(shape: {
     oy.equals(1)
   ) {
     return {
+      columnCenterOffsetU: { x: D(0), y: D(0) },
       topSwitchOffsetU: { x: D(0), y: D("-0.5") },
       bottomSwitchOffsetU: { x: D("-0.375"), y: D("0.5") },
       bottomWidthU: D("2.25"),
@@ -57,6 +60,7 @@ export function detectBigAssEnterLayout(shape: {
     oy.equals("-1")
   ) {
     return {
+      columnCenterOffsetU: { x: D("0.375"), y: D("-0.5") },
       topSwitchOffsetU: { x: D("0.375"), y: D(-1) },
       bottomSwitchOffsetU: { x: D(0), y: D(0) },
       bottomWidthU: D("2.25"),

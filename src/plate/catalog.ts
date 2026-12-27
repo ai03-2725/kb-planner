@@ -1,10 +1,19 @@
 import { ALL_SWITCH_TYPES, type SwitchType } from "../model/switchTypes";
-import { createRectSwitchGenerator, rectCutout, rotatePolys } from "./primitives";
+import {
+  createRectSwitchGenerator,
+  rectCutout,
+  rotatePolys,
+  translatePolys,
+} from "./primitives";
 import { detectBigAssEnterLayout } from "./cutouts/bigAssEnter";
 import {
   costarGenerator,
+  createHiTek725SwitchPolygon,
   stabilizerAlpsAekGenerator,
   stabilizerAlpsAt101Generator,
+  stabilizerChocV1Generator,
+  stabilizerChocV2PcbMountGenerator,
+  stabilizerHiTek725Generator,
   stabilizerMxBasicGenerator,
   stabilizerMxSmallGenerator,
   stabilizerMxSpecGenerator,
@@ -95,6 +104,33 @@ const alpsSkcmSwitchGenerator = createRectSwitchGenerator({
   heightMm: "12.8",
 });
 
+const omronB3GsSwitchGenerator = createRectSwitchGenerator({
+  widthMm: "13.5",
+  heightMm: "13.5",
+});
+
+/**
+ * NMB Hi-Tek 725 ("Space Invaders") switch cutout:
+ * - Standard keys: 15.62 × 15.62 mm centered square with chamfered top alignment notch.
+ * - Big-Ass Enter: rotated 90° CCW (-90° CW, notch facing left) and offset (-4.5125, -0.25) mm
+ *   from the 1.5×2U column center.
+ */
+const hiTek725SwitchGenerator: CutoutGenerator = {
+  generate(ctx) {
+    const bae = detectBigAssEnterLayout(ctx);
+    if (bae) {
+      const rotated = rotatePolys([createHiTek725SwitchPolygon()], -90);
+      return translatePolys(
+        rotated,
+        bae.columnCenterOffsetU.x.times(ctx.pitchXMm).plus("-4.5125"),
+        bae.columnCenterOffsetU.y.times(ctx.pitchYMm).plus("-0.25"),
+      );
+    }
+    const polys = [createHiTek725SwitchPolygon()];
+    return ctx.autoOriented ? rotatePolys(polys, 90) : polys;
+  },
+};
+
 export const SWITCH_CUTOUT_STYLE_CATALOG = {
   "mx-14": {
     label: "Standard (14.0 × 14.0 mm)",
@@ -139,6 +175,19 @@ export const SWITCH_CUTOUT_STYLE_CATALOG = {
     switchTypes: ["Alps SKCM/L"],
     generator: alpsSkcmSwitchGenerator,
   },
+  "omron-b3gs": {
+    label: "Standard (13.5 × 13.5 mm)",
+    description: "Standard Omron B3G/-S square plate cutout.",
+    switchTypes: ["Omron B3G/-S"],
+    generator: omronB3GsSwitchGenerator,
+  },
+  "hitek-725-4th": {
+    label: "Hi-Tek 725 (4th/5th Generation)",
+    description:
+      "Standard Hi-Tek 725 cutout (15.62 × 15.62 mm notched). 4th/5th gen BAE/ISO (switch vertically centered within its 2U height with notch rotated to the left).",
+    switchTypes: ["NMB Hi-Tek 725"],
+    generator: hiTek725SwitchGenerator,
+  },
 } as const satisfies Record<string, SwitchCutoutStyleCatalogEntry>;
 
 export type SwitchCutoutStyleId = keyof typeof SWITCH_CUTOUT_STYLE_CATALOG;
@@ -153,6 +202,8 @@ export const DEFAULT_SWITCH_CUTOUT_STYLE: Record<SwitchType, SwitchCutoutStyleId
   "Gateron Low Profile 2.0": "glp2-14",
   "Gateron Low Profile 3.0": "glp3-14",
   "Alps SKCM/L": "alps-skcm",
+  "Omron B3G/-S": "omron-b3gs",
+  "NMB Hi-Tek 725": "hitek-725-4th",
 };
 
 // ---------------------------------------------------------------------------
@@ -187,19 +238,40 @@ export const STABILIZER_CATALOG = {
     switchTypes: ["Cherry MX"],
     generator: costarGenerator,
   },
+  "choc-v1": {
+    label: "Kailh Choc V1",
+    description:
+      "Stepped side cutouts for Kailh Choc V1 stabilizers (24 mm center-to-center for 2U+, 76 mm for 6.25U+)",
+    switchTypes: ["Kailh Choc V1 (CPG13500)"],
+    generator: stabilizerChocV1Generator,
+  },
+  // "choc-v2-pcb": { // Temporarily disabled due to conflicting info regarding choc V2 stabilizer standards
+  //   label: "PCB-Mounted Screw-in",
+  //   description:
+  //     "PCB-mounted screw-in type Choc V2 stabilizer cutout (2U only)",
+  //   switchTypes: ["Kailh Choc V2 (CPG135301)"],
+  //   generator: stabilizerChocV2PcbMountGenerator,
+  // },
   "alps-aek": {
     label: "Alps AEK",
     description:
       "2.67 × 5.21 mm cutouts; for Apple Extended Keyboard/M0118/etc. wire lengths (1.75U, 2U/2.25U/2.75U common, 4.75U, 6.5U)",
-    switchTypes: ["Alps SKCM/L"],
+    switchTypes: ["Alps SKCM/L", "Omron B3G/-S"],
     generator: stabilizerAlpsAekGenerator,
   },
   "alps-at101": {
     label: "Alps AT101 / Universal",
     description:
       "2.67 × 5.21 mm cutouts; for Dell AT101 and most non-Apple wire lengths (1.75U, 2U/2.25U common, 2.75U, 6.25U, 6.5U+)",
-    switchTypes: ["Alps SKCM/L"],
+    switchTypes: ["Alps SKCM/L", "Omron B3G/-S"],
     generator: stabilizerAlpsAt101Generator,
+  },
+  "hitek-725": {
+    label: "NMB Hi-Tek 725",
+    description:
+      "Side cutouts with circular protrusions for 2~2.75U; end cutouts + inner slots for spacebars",
+    switchTypes: ["NMB Hi-Tek 725"],
+    generator: stabilizerHiTek725Generator,
   },
   none: {
     label: "None",
@@ -217,11 +289,13 @@ export const ALL_STABILIZER_TYPES = Object.keys(
 
 export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
   "Cherry MX": "mx-basic",
-  "Kailh Choc V1 (CPG13500)": "none",
+  "Kailh Choc V1 (CPG13500)": "choc-v1",
   "Kailh Choc V2 (CPG135301)": "none",
   "Gateron Low Profile 2.0": "none",
   "Gateron Low Profile 3.0": "none",
   "Alps SKCM/L": "alps-aek",
+  "Omron B3G/-S": "alps-at101",
+  "NMB Hi-Tek 725": "hitek-725",
 };
 
 // ---------------------------------------------------------------------------

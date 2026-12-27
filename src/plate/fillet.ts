@@ -3,6 +3,180 @@ import type { Poly2D } from "./types";
 
 const GEOM_EPS = 1e-7;
 const COLLINEAR_EPS = 1e-6;
+/** Interior bends gentler than 15° are treated as smooth sampled curves (not sharp corners to fillet). */
+const SMOOTH_CURVE_DOT_THRESHOLD = Math.cos((15 * Math.PI) / 180);
+
+function fitCircleThrough3Points(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+): { center: Point2D; radius: number } | null {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (Math.abs(d) < 1e-8) return null;
+  const a2 = a.x * a.x + a.y * a.y;
+  const b2 = b.x * b.x + b.y * b.y;
+  const c2 = c.x * c.x + c.y * c.y;
+  const cx = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
+  const cy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+  const radius = Math.hypot(a.x - cx, a.y - cy);
+  if (!Number.isFinite(radius) || radius < 0.05 || radius > 5000) return null;
+  return { center: { x: cx, y: cy }, radius };
+}
+
+function isSmoothArcStep(curr: ContourSegment, next: ContourSegment): number {
+  if (curr.type !== "line" || next.type !== "line") return 0;
+  if (Math.hypot(curr.to.x - next.from.x, curr.to.y - next.from.y) > 1e-4) return 0;
+
+  const dx1 = curr.to.x - curr.from.x;
+  const dy1 = curr.to.y - curr.from.y;
+  const len1 = Math.hypot(dx1, dy1);
+  const dx2 = next.to.x - next.from.x;
+  const dy2 = next.to.y - next.from.y;
+  const len2 = Math.hypot(dx2, dy2);
+  if (len1 <= 1e-5 || len2 <= 1e-5) return 0;
+
+  const dot = (dx1 * dx2 + dy1 * dy2) / (len1 * len2);
+  const cross = (dx1 * dy2 - dy1 * dx2) / (len1 * len2);
+  // Must be a genuine small curve step (between ~0.5° and 20°)
+  if (dot < Math.cos((20 * Math.PI) / 180) || Math.abs(cross) < 0.008) return 0;
+  return cross > 0 ? 1 : -1;
+}
+
+/**
+ * Collapses runs of >= 4 consecutive short, constant-curvature line segments
+ * (from sampled circular arcs after boolean/kerf operations) back into exact
+ * single `ARC` segments so DXF/SVG exports emit clean CAD arcs.
+ */
+function reconstructCircularArcs(inputSegments: ContourSegment[]): ContourSegment[] {
+  const n = inputSegments.length;
+  if (n < 4) return inputSegments;
+
+  // Rotate segment order so index 0 does not sit inside the middle of a smooth arc run
+  // (Clipper2 often starts polygons at an extreme vertex such as the apex of a semicircle).
+  let startOffset = 0;
+  for (let k = 0; k < n; k += 1) {
+    const prev = inputSegments[(k - 1 + n) % n]!;
+    const curr = inputSegments[k]!;
+    if (isSmoothArcStep(prev, curr) === 0) {
+      startOffset = k;
+      break;
+    }
+  }
+  const segments =
+    startOffset === 0
+      ? inputSegments
+      : [...inputSegments.slice(startOffset), ...inputSegments.slice(0, startOffset)];
+
+  const out: ContourSegment[] = [];
+  let i = 0;
+
+  while (i < n) {
+    const seg = segments[i]!;
+    if (seg.type !== "line") {
+      out.push(seg);
+      i += 1;
+      continue;
+    }
+
+    // Try to grow a smooth, constant-curvature run of consecutive line segments
+    let runEnd = i;
+    let turnSign = 0;
+
+    while (runEnd + 1 < n) {
+      const sign = isSmoothArcStep(segments[runEnd]!, segments[runEnd + 1]!);
+      if (sign === 0) break;
+      if (turnSign === 0) turnSign = sign;
+      else if (sign !== turnSign) break;
+      runEnd += 1;
+    }
+
+    const runLen = runEnd - i + 1;
+    if (runLen >= 4) {
+      const tryFitRun = (startIdx: number, endIdx: number): ContourSegment | null => {
+        if (endIdx - startIdx + 1 < 4) return null;
+        const pts: Point2D[] = [segments[startIdx]!.from];
+        for (let k = startIdx; k <= endIdx; k += 1) {
+          pts.push(segments[k]!.to);
+        }
+
+        const midIdx = Math.floor(pts.length / 2);
+        const fit = fitCircleThrough3Points(pts[0]!, pts[midIdx]!, pts[pts.length - 1]!);
+        if (!fit) return null;
+
+        const tol = Math.max(0.002, fit.radius * 0.002);
+        for (const p of pts) {
+          if (Math.abs(Math.hypot(p.x - fit.center.x, p.y - fit.center.y) - fit.radius) > tol) {
+            return null;
+          }
+        }
+
+        const from = pts[0]!;
+        const to = pts[pts.length - 1]!;
+        const startAngle = Math.atan2(from.y - fit.center.y, from.x - fit.center.x);
+        const endAngle = Math.atan2(to.y - fit.center.y, to.x - fit.center.x);
+        const anticlockwise = turnSign < 0;
+
+        const tau = Math.PI * 2;
+        let sweep = endAngle - startAngle;
+        if (anticlockwise) {
+          while (sweep >= 0) sweep -= tau;
+        } else {
+          while (sweep <= 0) sweep += tau;
+        }
+        if (Math.abs(sweep) >= (350 * Math.PI) / 180) return null;
+
+        return {
+          type: "arc",
+          center: fit.center,
+          radius: fit.radius,
+          startAngle,
+          endAngle,
+          anticlockwise,
+          from,
+          to,
+        };
+      };
+
+      // Try full run first; if adjacent tangent lines or filleted connector chords
+      // were pulled into the run at either/both ends, trim them while preserving them intact.
+      const fullArc = tryFitRun(i, runEnd);
+      if (fullArc) {
+        out.push(fullArc);
+        i = runEnd + 1;
+        continue;
+      }
+
+      if (runLen >= 5) {
+        const trimStartArc = tryFitRun(i + 1, runEnd);
+        if (trimStartArc) {
+          out.push(segments[i]!, trimStartArc);
+          i = runEnd + 1;
+          continue;
+        }
+        const trimEndArc = tryFitRun(i, runEnd - 1);
+        if (trimEndArc) {
+          out.push(trimEndArc);
+          i = runEnd;
+          continue;
+        }
+      }
+
+      if (runLen >= 6) {
+        const innerArc = tryFitRun(i + 1, runEnd - 1);
+        if (innerArc) {
+          out.push(segments[i]!, innerArc);
+          i = runEnd;
+          continue;
+        }
+      }
+    }
+
+    out.push(seg);
+    i += 1;
+  }
+
+  return out;
+}
 
 /**
  * Removes near-duplicate consecutive vertices and collinear mid-edge vertices
@@ -103,7 +277,11 @@ export function filletCutoutPolygon(
   const convexR = Math.max(0, convexRadiusMm);
 
   if (concaveR <= GEOM_EPS && convexR <= GEOM_EPS) {
-    return { contour: polygonToSharpContour(verts), clampedCornerCount: 0 };
+    const sharp = polygonToSharpContour(verts);
+    return {
+      contour: { segments: reconstructCircularArcs(sharp.segments) },
+      clampedCornerCount: 0,
+    };
   }
 
   interface CornerGeom {
@@ -141,17 +319,20 @@ export function filletCutoutPolygon(
     const uOutY = (next.y - curr.y) / outLen;
 
     const cross = uInX * uOutY - uInY * uOutX;
+    const forwardDot = uInX * uOutX + uInY * uOutY;
     // Interior angle θ between (-uIn) and uOut
-    const cosTheta = Math.max(-1, Math.min(1, -uInX * uOutX - uInY * uOutY));
+    const cosTheta = Math.max(-1, Math.min(1, -forwardDot));
     const theta = Math.acos(cosTheta);
     const tanHalfTheta = Math.tan(theta / 2);
 
     const isPlateConcave = cross > 0;
     const requestedR = isPlateConcave ? concaveR : convexR;
 
+    // Skip smooth discretized curve vertices (< 15° bend) so sampled arcs aren't re-filleted
     let dist = 0;
     if (
       requestedR > GEOM_EPS &&
+      forwardDot <= SMOOTH_CURVE_DOT_THRESHOLD &&
       Math.abs(cross) > COLLINEAR_EPS &&
       tanHalfTheta > GEOM_EPS &&
       Number.isFinite(tanHalfTheta)
@@ -279,7 +460,7 @@ export function filletCutoutPolygon(
   }
 
   return {
-    contour: { segments },
+    contour: { segments: reconstructCircularArcs(segments) },
     clampedCornerCount,
   };
 }

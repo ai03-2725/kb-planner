@@ -236,14 +236,23 @@ export async function buildPlateGeometry(
     }
 
     // Effective stabilizer center & wire direction: 0° = south (+Y); autoOriented adds +90° CW
-    const mxBae =
-      attrs.switchType.value === "Cherry MX" ? detectBigAssEnterLayout(ctx) : null;
+    const bae = detectBigAssEnterLayout(ctx);
+    const isCustomBae =
+      bae !== null &&
+      (attrs.switchType.value === "Cherry MX" ||
+        attrs.switchType.value === "NMB Hi-Tek 725");
     let stabilizerCenterMm: Point2D | undefined;
-    if (mxBae) {
-      const localStabOffset = {
-        x: mxBae.bottomSwitchOffsetU.x.times(pitchXMm).toNumber(),
-        y: mxBae.bottomSwitchOffsetU.y.times(pitchYMm).toNumber(),
-      };
+    if (isCustomBae && bae) {
+      const localStabOffset =
+        attrs.switchType.value === "NMB Hi-Tek 725"
+          ? {
+              x: bae.columnCenterOffsetU.x.times(pitchXMm).plus("-6.9255").toNumber(),
+              y: bae.columnCenterOffsetU.y.times(pitchYMm).plus("8.382").toNumber(),
+            }
+          : {
+              x: bae.bottomSwitchOffsetU.x.times(pitchXMm).toNumber(),
+              y: bae.bottomSwitchOffsetU.y.times(pitchYMm).toNumber(),
+            };
       const rotated = rotatePoly([localStabOffset], keyPlateRotDeg)[0]!;
       stabilizerCenterMm = {
         x: stemPlateMm.x.toNumber() + rotated.x,
@@ -252,7 +261,7 @@ export async function buildPlateGeometry(
     }
 
     const wireAngleDeg = normalizeAngleDeg(
-      stabTotalRotDeg.plus(autoOriented && !mxBae ? D(90) : D(0)),
+      stabTotalRotDeg.plus(autoOriented && !isCustomBae ? D(90) : D(0)),
     ).toNumber();
 
     keyOverlays.push({

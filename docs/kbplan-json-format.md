@@ -97,9 +97,9 @@ All enum values are case-sensitive exact string literals:
 | `KeytopShading` | `"flat"`, `"spherical"`, `"cylindrical"` | Surface-only visual shading style inside the raised keytop contour. |
 | `HomingType` | `"none"`, `"bar"`, `"dot"`, `"scoop"` | Tactile homing indicator rendered on the keytop. |
 | `LegendFontId` | `"google-sans-flex"`, `"inter"`, `"outfit"`, `"line-seed-jp"`, `"noto-sans"` | Curated self-hosted typeface ID (see table below). |
-| `SwitchType` | `"Cherry MX"`, `"Kailh Choc V1 (CPG13500)"`, `"Kailh Choc V2 (CPG135301)"`, `"Gateron Low Profile 2.0"`, `"Gateron Low Profile 3.0"`, `"Alps SKCM/L"` | Manufacturing switch footprint identifier. |
-| `SwitchCutoutStyleId` | `"mx-14"`, `"choc-v1-13.8"`, `"choc-v1-14"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"` | Plate switch cutout style identifier (compatibility-filtered by resolved `SwitchType`). |
-| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"costar"`, `"alps-aek"`, `"alps-at101"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
+| `SwitchType` | `"Cherry MX"`, `"Kailh Choc V1 (CPG13500)"`, `"Kailh Choc V2 (CPG135301)"`, `"Gateron Low Profile 2.0"`, `"Gateron Low Profile 3.0"`, `"Alps SKCM/L"`, `"Omron B3G/-S"`, `"NMB Hi-Tek 725"` | Manufacturing switch footprint identifier. |
+| `SwitchCutoutStyleId` | `"mx-14"`, `"choc-v1-13.8"`, `"choc-v1-14"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`, `"omron-b3gs"`, `"hitek-725-4th"` | Plate switch cutout style identifier (compatibility-filtered by resolved `SwitchType`). |
+| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"costar"`, `"choc-v1"`, `"choc-v2-pcb"`, `"alps-aek"`, `"alps-at101"`, `"hitek-725"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
 | `SwitchQuirkId` | `"mx-6u-offcenter"` | Per-key manufacturing quirk identifier passed to switch/stabilizer cutout generators. |
 | `LegendPosition` | `"top-left"`, `"top-center"`, `"top-right"`, `"center-left"`, `"center-center"`, `"center-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`, `"front-left"`, `"front-center"`, `"front-right"` | 12 legend slots (9 top-surface + 3 front-bevel). |
 
@@ -291,8 +291,8 @@ For the following properties, walk from the inspected node up to `rootGroup` and
 | `keycapColor` | Key → Groups | `"#e2e6ec"` |
 | `legendFont` | Key → Groups | `"google-sans-flex"` |
 | `switchType` | Key → Groups | `"Cherry MX"` |
-| `switchCutoutStyle` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-14"`, `"choc-v1-13.8"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`) |
-| `stabilizerType` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-basic"` for Cherry MX, `"alps-aek"` for Alps SKCM/L, `"none"` for low-profile switches) |
+| `switchCutoutStyle` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-14"`, `"choc-v1-13.8"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`, `"omron-b3gs"`, `"hitek-725-4th"`) |
+| `stabilizerType` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-basic"` for Cherry MX, `"choc-v1"` for Kailh Choc V1, `"choc-v2-pcb"` for Kailh Choc V2, `"alps-aek"` for Alps SKCM/L, `"alps-at101"` for Omron B3G/-S, `"hitek-725"` for NMB Hi-Tek 725, `"none"` for Gateron Low Profile switches) |
 | `stabilizerRotation` | Key → Groups | `"0"` |
 
 #### Linked-Field Post-Processing (Important!)
@@ -531,7 +531,9 @@ The schema below captures all structural, type, enum, and string-format constrai
         "Kailh Choc V2 (CPG135301)",
         "Gateron Low Profile 2.0",
         "Gateron Low Profile 3.0",
-        "Alps SKCM/L"
+        "Alps SKCM/L",
+        "Omron B3G/-S",
+        "NMB Hi-Tek 725"
       ]
     },
     "SwitchCutoutStyleId": {
@@ -543,7 +545,9 @@ The schema below captures all structural, type, enum, and string-format constrai
         "choc-v2-14",
         "glp2-14",
         "glp3-14",
-        "alps-skcm"
+        "alps-skcm",
+        "omron-b3gs",
+        "hitek-725-4th"
       ]
     },
     "StabilizerTypeId": {
@@ -554,8 +558,11 @@ The schema below captures all structural, type, enum, and string-format constrai
         "mx-small",
         "mx-spec",
         "costar",
+        "choc-v1",
+        "choc-v2-pcb",
         "alps-aek",
-        "alps-at101"
+        "alps-at101",
+        "hitek-725"
       ]
     },
     "SwitchQuirkId": {

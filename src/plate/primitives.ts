@@ -74,6 +74,36 @@ export function polygonCutout(
   return ensureClockwiseYDown(raw);
 }
 
+/**
+ * Samples a circular arc in Y-down mm into `segments + 1` points (inclusive of both endpoints).
+ * Works cleanly with `polygonCutout`, Clipper2 boolean/kerf operations, and automatic
+ * circular-arc reconstruction in `filletCutoutPolygon`.
+ */
+export function sampleArcPoints(
+  centerXMm: number,
+  centerYMm: number,
+  radiusMm: number,
+  startAngleRad: number,
+  endAngleRad: number,
+  anticlockwise = false,
+  segments = 16,
+): Array<[number, number]> {
+  const tau = Math.PI * 2;
+  let delta = endAngleRad - startAngleRad;
+  if (anticlockwise) {
+    while (delta >= 0) delta -= tau;
+  } else {
+    while (delta <= 0) delta += tau;
+  }
+  const count = Math.max(2, Math.round(segments));
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i <= count; i += 1) {
+    const a = startAngleRad + (delta * i) / count;
+    pts.push([centerXMm + Math.cos(a) * radiusMm, centerYMm + Math.sin(a) * radiusMm]);
+  }
+  return pts;
+}
+
 export function translatePoly(poly: Poly2D, dxMm: DecimalInput, dyMm: DecimalInput): Poly2D {
   const dx = toDec(dxMm).toNumber();
   const dy = toDec(dyMm).toNumber();

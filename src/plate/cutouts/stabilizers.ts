@@ -1,5 +1,11 @@
 import { D, ZERO, type PrecDecimalValue } from "../../engine/decimal";
-import { polygonCutout, rectCutout, rotatePolys, translatePolys } from "../primitives";
+import {
+  polygonCutout,
+  rectCutout,
+  rotatePolys,
+  sampleArcPoints,
+  translatePolys,
+} from "../primitives";
 import type { CutoutGenerator, CutoutGeneratorContext, Poly2D } from "../types";
 import { detectBigAssEnterLayout } from "./bigAssEnter";
 
@@ -35,6 +41,123 @@ function getAlpsAt101HalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue
   if (keySizeU.gte("1.75")) return D("12");
   return null;
 }
+
+function getChocV1HalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
+  if (keySizeU.gte("6.25")) return D("38");
+  if (keySizeU.gte(2)) return D("12");
+  return null;
+}
+
+/**
+ * Builds one Kailh Choc V1 (CPG13500) side stabilizer cutout centered horizontally at
+ * `centerX` in Y-down mm:
+ * - Narrow top neck: 3.6 × 4.65 mm (`y ∈ [-8.45, -3.8]`)
+ * - Wider lower body: 6.3 × 6.85 mm (`y ∈ [-3.8, +3.05]`)
+ */
+function buildChocV1SideCutout(centerX: PrecDecimalValue): Poly2D {
+  const neckLeft = centerX.minus("1.8");
+  const neckRight = centerX.plus("1.8");
+  const bodyLeft = centerX.minus("3.15");
+  const bodyRight = centerX.plus("3.15");
+  return polygonCutout([
+    [neckLeft, "-8.45"],
+    [neckRight, "-8.45"],
+    [neckRight, "-3.8"],
+    [bodyRight, "-3.8"],
+    [bodyRight, "3.05"],
+    [bodyLeft, "3.05"],
+    [bodyLeft, "-3.8"],
+    [neckLeft, "-3.8"],
+  ]);
+}
+
+/**
+ * Kailh Choc V1 (CPG13500) stabilizer cutouts:
+ * - 2U..<6.25U: 24 mm center-to-center (`±12 mm`)
+ * - >=6.25U: 76 mm center-to-center (`±38 mm`)
+ */
+export const stabilizerChocV1Generator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    const halfSpacing = getChocV1HalfSpacingMm(ctx.effectiveWidthU);
+    if (!halfSpacing) return [];
+
+    let polys: Poly2D[] = [
+      buildChocV1SideCutout(halfSpacing.neg()),
+      buildChocV1SideCutout(halfSpacing),
+    ];
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};
+
+/**
+ * Kailh Choc V2 (CPG135301) PCB-Mounted stabilizer cutout (2U spec only: `2U <= size < 3U`).
+ * Single closed U-shaped cutout with semicircular pill ends facing upward (-Y in Y-down):
+ * - Left & right pill arcs: centers `(±11.90435, -6.41875)`, radius `3.03125 mm` (apex `y = -9.45 mm`)
+ * - Outer legs: `x ∈ [±8.8731, ±14.9356]`, bottom at `y = +10.85 mm`
+ * - Center connecting bar: `x ∈ [-8.8731, +8.8731]`, `y ∈ [+4.74375, +9.85]`
+ */
+export const stabilizerChocV2PcbMountGenerator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    if (ctx.effectiveWidthU.lt(2) || ctx.effectiveWidthU.gte(3)) {
+      return [];
+    }
+
+    const halfSpacing = 11.90435;
+    const pillRadius = 3.03125;
+    const arcCenterY = -6.41875;
+    const innerX = 8.8731; // 11.90435 - 3.03125
+    const outerX = 14.9356; // 11.90435 + 3.03125
+
+    const leftPillArc = sampleArcPoints(
+      -halfSpacing,
+      arcCenterY,
+      pillRadius,
+      Math.PI,
+      Math.PI * 2,
+      false,
+      24,
+    );
+    const rightPillArc = sampleArcPoints(
+      halfSpacing,
+      arcCenterY,
+      pillRadius,
+      Math.PI,
+      Math.PI * 2,
+      false,
+      24,
+    );
+
+    const poly = polygonCutout([
+      ...leftPillArc,
+      [-innerX, 4.74375],
+      [innerX, 4.74375],
+      ...rightPillArc,
+      [outerX, 10.85],
+      [innerX, 10.85],
+      [innerX, 9.85],
+      [-innerX, 9.85],
+      [-innerX, 10.85],
+      [-outerX, 10.85],
+    ]);
+
+    let polys: Poly2D[] = [poly];
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};
 
 /**
  * Helper for symmetric two-rectangle stabilizers (MX Basic, MX Tight Fit, Alps AEK/AT101).
@@ -246,3 +369,127 @@ export const stabilizerAlpsAt101Generator: CutoutGenerator =
     bottomMm: "9.085",
     getHalfSpacingMm: getAlpsAt101HalfSpacingMm,
   });
+
+/**
+ * Shared NMB Hi-Tek 725 ("Space Invaders") switch cutout polygon centered at (0, 0) in Y-down mm:
+ * 15.62 × 15.62 mm square with chamfered top alignment notch (y ∈ [-8.31, +7.81]).
+ * Reused by both the switch cutout generator and the outer 7U/8U spacebar dummy-switch cutouts.
+ */
+export function createHiTek725SwitchPolygon(): Poly2D {
+  return polygonCutout([
+    ["-7.81", "-7.81"],
+    ["-3.0", "-7.81"],
+    ["-2.5", "-8.31"],
+    ["2.5", "-8.31"],
+    ["3.0", "-7.81"],
+    ["7.81", "-7.81"],
+    ["7.81", "7.81"],
+    ["-7.81", "7.81"],
+  ]);
+}
+
+/**
+ * Builds one NMB Hi-Tek 725 side stabilizer cutout (2.2352 × 9.271 mm rect with
+ * a right-side Ø3.5814 mm circular protrusion tangent to the left edge), centered
+ * at `(centerX, midY)` in Y-down mm.
+ */
+function buildHiTek725SideCutout(centerX: number, midY: number): Poly2D {
+  const halfW = 1.1176; // 2.2352 / 2
+  const halfH = 4.6355; // 9.271 / 2
+  const leftX = centerX - halfW;
+  const rightX = centerX + halfW;
+  const topY = midY - halfH;
+  const botY = midY + halfH;
+
+  const arcRadius = 1.7907; // Ø3.5814 / 2
+  const arcCenterOffsetX = -halfW + arcRadius; // +0.6731 (tangent to left edge)
+  const dxToRightEdge = halfW - arcCenterOffsetX; // +0.4445
+  const halfArcAngle = Math.acos(dxToRightEdge / arcRadius); // ~75.63°
+
+  const rightArc = sampleArcPoints(
+    centerX + arcCenterOffsetX,
+    midY,
+    arcRadius,
+    -halfArcAngle,
+    halfArcAngle,
+    false,
+    16,
+  );
+
+  return polygonCutout([
+    [leftX, topY],
+    [rightX, topY],
+    ...rightArc,
+    [rightX, botY],
+    [leftX, botY],
+  ]);
+}
+
+/**
+ * NMB Hi-Tek 725 ("Space Invaders") stabilizer cutouts:
+ * - Big-Ass Enter: two side cutouts centered at (-20.5653, +8.382) and (+6.7143, +8.382) mm
+ *   relative to the 1.5×2U column center (with in-place stabilizerRotation around their midpoint).
+ * - 2U..2.5U: two side cutouts at (±13.6525, -2.1585) mm.
+ * - 2.75U..<7U: two side cutouts at (±20.661, -2.1585) mm.
+ * - 7U..<8U: outer Hi-Tek 725 dummy-switch cutouts at ±57.15 mm + inner 12.70 × 6.35 mm rects at (±39.418125, -2.50875) mm.
+ * - >=8U: outer Hi-Tek 725 dummy-switch cutouts at ±66.675 mm + inner 12.70 × 6.35 mm rects at (±48.943125, -2.50875) mm.
+ */
+export const stabilizerHiTek725Generator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+
+    // Hi-Tek 725 Big-Ass Enter quirk: horizontal pair of side cutouts on the lower 2.25U row
+    const bae = detectBigAssEnterLayout(ctx);
+    if (bae) {
+      const midX = -6.9255; // (-20.5653 + 6.7143) / 2
+      const midY = 8.382;
+      const halfSpan = 13.6398; // (6.7143 - (-20.5653)) / 2
+
+      let polys: Poly2D[] = [
+        buildHiTek725SideCutout(-halfSpan, 0),
+        buildHiTek725SideCutout(halfSpan, 0),
+      ];
+      if (!stabRelRot.isZero()) {
+        polys = rotatePolys(polys, stabRelRot);
+      }
+      return translatePolys(
+        polys,
+        bae.columnCenterOffsetU.x.times(ctx.pitchXMm).plus(midX),
+        bae.columnCenterOffsetU.y.times(ctx.pitchYMm).plus(midY),
+      );
+    }
+
+    let polys: Poly2D[] = [];
+
+    if (ctx.effectiveWidthU.gte(7)) {
+      const is8U = ctx.effectiveWidthU.gte(8);
+      const outerHalfSpacing = is8U ? "66.675" : "57.15";
+      const innerRectHalfSpacing = is8U ? "48.943125" : "39.418125";
+      const baseSwitchPoly = createHiTek725SwitchPolygon();
+
+      polys = [
+        ...translatePolys([baseSwitchPoly], `-${outerHalfSpacing}`, 0),
+        ...translatePolys([baseSwitchPoly], outerHalfSpacing, 0),
+        rectCutout("12.7", "6.35", `-${innerRectHalfSpacing}`, "-2.50875"),
+        rectCutout("12.7", "6.35", innerRectHalfSpacing, "-2.50875"),
+      ];
+    } else if (ctx.effectiveWidthU.gte(2)) {
+      const halfSpacingMm = ctx.effectiveWidthU.gte("2.75") ? 20.661 : 13.6525;
+      const midY = -2.1585; // (-6.794 + 2.477) / 2
+      polys = [
+        buildHiTek725SideCutout(-halfSpacingMm, midY),
+        buildHiTek725SideCutout(halfSpacingMm, midY),
+      ];
+    } else {
+      return [];
+    }
+
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};

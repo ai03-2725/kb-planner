@@ -108,10 +108,10 @@ describe("Plate manufacturing schema, inheritance & operations", () => {
     expect(alpsAttrs.switchCutoutStyle.value).toBe("alps-skcm");
     expect(alpsAttrs.stabilizerType.value).toBe("alps-aek");
 
-    // Choc V1 defaults to 13.8 mm tight cutout and none stabilizer
+    // Choc V1 defaults to 13.8 mm tight cutout and Choc V1 stabilizer
     const chocAttrs = resolveKeyAttributes(doc, chocKey.keyId);
     expect(chocAttrs.switchCutoutStyle.value).toBe("choc-v1-13.8");
-    expect(chocAttrs.stabilizerType.value).toBe("none");
+    expect(chocAttrs.stabilizerType.value).toBe("choc-v1");
 
     // Ungrouping preserves compatibility cleanly
     const ungrouped = ungroupGroup(doc, grpAlps.groupId).doc;
@@ -198,6 +198,21 @@ describe("Cutout generators, auto-orient & quirks", () => {
     );
     expect(alpsVert.width).toBeCloseTo(12.8, 5);
     expect(alpsVert.height).toBeCloseTo(15.5, 5);
+
+    // NMB Hi-Tek 725: 15.62 × 15.62 square + chamfered top notch (y ∈ [-8.31, +7.81])
+    const hiTekPoly = getSwitchCutoutStyleDef("hitek-725-4th").generator.generate(baseCtx)[0]!;
+    expect(hiTekPoly).toHaveLength(8);
+    const hiTek = polyBounds(hiTekPoly);
+    expect(hiTek.minX).toBeCloseTo(-7.81, 5);
+    expect(hiTek.maxX).toBeCloseTo(7.81, 5);
+    expect(hiTek.minY).toBeCloseTo(-8.31, 5);
+    expect(hiTek.maxY).toBeCloseTo(7.81, 5);
+    expect(hiTek.width).toBeCloseTo(15.62, 5);
+    expect(hiTek.height).toBeCloseTo(16.12, 5);
+    // Chamfered notch top edge spans x ∈ [-2.5, +2.5] at y = -8.31
+    const topNotchVerts = hiTekPoly.filter((p) => Math.abs(p.y - -8.31) < 1e-4);
+    expect(topNotchVerts).toHaveLength(2);
+    expect(Math.abs(topNotchVerts[0]!.x - topNotchVerts[1]!.x)).toBeCloseTo(5.0, 5);
   });
 
   it("generates Y-down MX Basic, MX Spec single closed polygon, and off-center 6U switch shift", () => {
@@ -567,5 +582,266 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
       useLocalGroupOrientation: true,
     });
     expect(alpsPlate.cutouts.filter((c) => c.category === "switch")).toHaveLength(1);
+  });
+
+  it("generates NMB Hi-Tek 725 stabilizers at 2U and 2.75U+ spacings with right-side circular arcs reconstructed cleanly", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D("19.05"),
+      pitchYMm: D("19.05"),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    // 2U spacing (±13.6525 mm)
+    const stabs2u = getStabilizerDef("hitek-725").generator.generate(baseCtx);
+    expect(stabs2u).toHaveLength(2);
+    const left2u = polyBounds(stabs2u[0]!);
+    const right2u = polyBounds(stabs2u[1]!);
+    expect(left2u.minX).toBeCloseTo(-14.7701, 4);
+    expect(left2u.maxX).toBeCloseTo(-14.7701 + 3.5814, 4);
+    expect(left2u.minY).toBeCloseTo(-6.794, 4);
+    expect(left2u.maxY).toBeCloseTo(2.477, 4);
+    expect(right2u.minX).toBeCloseTo(12.5349, 4);
+    expect(right2u.maxX).toBeCloseTo(12.5349 + 3.5814, 4);
+
+    // 2.75U+ spacing (±20.661 mm)
+    const stabs275 = getStabilizerDef("hitek-725").generator.generate({
+      ...baseCtx,
+      widthU: D("2.75"),
+      effectiveWidthU: D("2.75"),
+    });
+    expect(stabs275).toHaveLength(2);
+    const left275 = polyBounds(stabs275[0]!);
+    const right275 = polyBounds(stabs275[1]!);
+    expect(left275.minX).toBeCloseTo(-21.7786, 4);
+    expect(right275.minX).toBeCloseTo(19.5434, 4);
+    expect(right275.maxX).toBeCloseTo(19.5434 + 3.5814, 4);
+
+    // Filleted contour reconstructs the Ø3.5814 mm (R = 1.7907 mm) circular protrusion as a true ARC
+    const filleted = filletCutoutPolygon(stabs2u[0]!, 0.5, 0.25);
+    const protrusionArcs = filleted.contour.segments.filter(
+      (s) => s.type === "arc" && Math.abs(s.radius - 1.7907) < 0.01,
+    );
+    expect(protrusionArcs).toHaveLength(1);
+    expect(filleted.clampedCornerCount).toBe(0);
+
+    // 7U spacebar: 2 outer dummy-switch cutouts at ±57.15 mm + 2 inner 12.7×6.35 mm rects at (±39.418125, -2.50875)
+    const stabs7u = getStabilizerDef("hitek-725").generator.generate({
+      ...baseCtx,
+      widthU: D(7),
+      effectiveWidthU: D(7),
+    });
+    expect(stabs7u).toHaveLength(4);
+    expect(stabs7u[0]).toHaveLength(8);
+    expect(stabs7u[1]).toHaveLength(8);
+    const outer7Left = polyBounds(stabs7u[0]!);
+    const outer7Right = polyBounds(stabs7u[1]!);
+    expect((outer7Left.minX + outer7Left.maxX) / 2).toBeCloseTo(-57.15, 4);
+    expect((outer7Right.minX + outer7Right.maxX) / 2).toBeCloseTo(57.15, 4);
+    expect(outer7Left.minY).toBeCloseTo(-8.31, 4);
+    const inner7Left = polyBounds(stabs7u[2]!);
+    const inner7Right = polyBounds(stabs7u[3]!);
+    expect(inner7Left.width).toBeCloseTo(12.7, 4);
+    expect(inner7Left.height).toBeCloseTo(6.35, 4);
+    expect((inner7Left.minX + inner7Left.maxX) / 2).toBeCloseTo(-39.418125, 5);
+    expect((inner7Right.minX + inner7Right.maxX) / 2).toBeCloseTo(39.418125, 5);
+    expect((inner7Left.minY + inner7Left.maxY) / 2).toBeCloseTo(-2.50875, 5);
+
+    // 8U spacebar: 2 outer dummy-switch cutouts at ±66.675 mm + 2 inner 12.7×6.35 mm rects at (±48.943125, -2.50875)
+    const stabs8u = getStabilizerDef("hitek-725").generator.generate({
+      ...baseCtx,
+      widthU: D(8),
+      effectiveWidthU: D(8),
+    });
+    expect(stabs8u).toHaveLength(4);
+    const outer8Left = polyBounds(stabs8u[0]!);
+    const outer8Right = polyBounds(stabs8u[1]!);
+    expect((outer8Left.minX + outer8Left.maxX) / 2).toBeCloseTo(-66.675, 4);
+    expect((outer8Right.minX + outer8Right.maxX) / 2).toBeCloseTo(66.675, 4);
+    const inner8Left = polyBounds(stabs8u[2]!);
+    const inner8Right = polyBounds(stabs8u[3]!);
+    expect((inner8Left.minX + inner8Left.maxX) / 2).toBeCloseTo(-48.943125, 5);
+    expect((inner8Right.minX + inner8Right.maxX) / 2).toBeCloseTo(48.943125, 5);
+
+    // Big-Ass Enter quirk for NMB Hi-Tek 725: switch rotated 90° CCW (notch facing left) at (-4.5125, -0.25)
+    // and two side stabilizers at (-20.5653, +8.382) and (+6.7143, +8.382) relative to 1.5×2U column center
+    const baeCtx = {
+      ...baseCtx,
+      widthU: D("1.5"),
+      heightU: D(2),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D("1.5"),
+      autoOriented: true,
+      secondary: {
+        mode: "keytop" as const,
+        width: "2.25",
+        height: "1",
+        offsetX: "-0.75",
+        offsetY: "1",
+      },
+    };
+    const baeSwitchPolys = getSwitchCutoutStyleDef("hitek-725-4th").generator.generate(baeCtx);
+    expect(baeSwitchPolys).toHaveLength(1);
+    const baeSw = polyBounds(baeSwitchPolys[0]!);
+    expect(baeSw.minX).toBeCloseTo(-12.8225, 4); // notch faces left (-4.5125 - 8.31)
+    expect(baeSw.maxX).toBeCloseTo(3.2975, 4);   // right edge (-4.5125 + 7.81)
+    expect(baeSw.minY).toBeCloseTo(-8.06, 4);    // top edge (-0.25 - 7.81)
+    expect(baeSw.maxY).toBeCloseTo(7.56, 4);     // bottom edge (-0.25 + 7.81)
+
+    const baeStabPolys = getStabilizerDef("hitek-725").generator.generate(baeCtx);
+    expect(baeStabPolys).toHaveLength(2);
+    const baeLeftStab = polyBounds(baeStabPolys[0]!);
+    const baeRightStab = polyBounds(baeStabPolys[1]!);
+    expect(baeLeftStab.minX).toBeCloseTo(-21.6829, 4);
+    expect(baeLeftStab.maxX).toBeCloseTo(-21.6829 + 3.5814, 4);
+    expect(baeLeftStab.minY).toBeCloseTo(3.7465, 4);
+    expect(baeLeftStab.maxY).toBeCloseTo(13.0175, 4);
+    expect(baeRightStab.minX).toBeCloseTo(5.5967, 4);
+    expect(baeRightStab.maxX).toBeCloseTo(5.5967 + 3.5814, 4);
+    expect(baeRightStab.minY).toBeCloseTo(3.7465, 4);
+    expect(baeRightStab.maxY).toBeCloseTo(13.0175, 4);
+  });
+
+  it("generates Kailh Choc V1 stepped side stabilizers for 2U (24 mm) and 6.25U (76 mm)", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D(18),
+      pitchYMm: D(17),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    const chocGen = getStabilizerDef("choc-v1").generator;
+
+    // 1U produces no stabilizer cutouts
+    expect(
+      chocGen.generate({ ...baseCtx, widthU: D(1), effectiveWidthU: D(1) }),
+    ).toHaveLength(0);
+
+    // 2U: stepped cutouts at ±12.0 mm (24 mm center-to-center), neck pointing up (y = -8.45)
+    const stabs2u = chocGen.generate(baseCtx);
+    expect(stabs2u).toHaveLength(2);
+    expect(stabs2u[0]).toHaveLength(8);
+    expect(stabs2u[1]).toHaveLength(8);
+
+    const left2u = polyBounds(stabs2u[0]!);
+    const right2u = polyBounds(stabs2u[1]!);
+    expect(left2u.minX).toBeCloseTo(-15.15, 5);
+    expect(left2u.maxX).toBeCloseTo(-8.85, 5);
+    expect((left2u.minX + left2u.maxX) / 2).toBeCloseTo(-12.0, 5);
+    expect(left2u.minY).toBeCloseTo(-8.45, 5);
+    expect(left2u.maxY).toBeCloseTo(3.05, 5);
+    expect(right2u.minX).toBeCloseTo(8.85, 5);
+    expect(right2u.maxX).toBeCloseTo(15.15, 5);
+    expect((right2u.minX + right2u.maxX) / 2).toBeCloseTo(12.0, 5);
+    expect(right2u.minY).toBeCloseTo(-8.45, 5);
+    expect(right2u.maxY).toBeCloseTo(3.05, 5);
+
+    // Narrow top neck spans 3.6 mm at y = -8.45
+    const leftNeckVerts = stabs2u[0]!.filter((p) => Math.abs(p.y - -8.45) < 1e-4);
+    expect(leftNeckVerts).toHaveLength(2);
+    expect(Math.abs(leftNeckVerts[0]!.x - leftNeckVerts[1]!.x)).toBeCloseTo(3.6, 5);
+
+    // 6.25U: same shape, 76 mm center-to-center (±38.0 mm)
+    const stabs625 = chocGen.generate({
+      ...baseCtx,
+      widthU: D("6.25"),
+      effectiveWidthU: D("6.25"),
+    });
+    expect(stabs625).toHaveLength(2);
+    const left625 = polyBounds(stabs625[0]!);
+    const right625 = polyBounds(stabs625[1]!);
+    expect(left625.minX).toBeCloseTo(-41.15, 5);
+    expect(left625.maxX).toBeCloseTo(-34.85, 5);
+    expect((left625.minX + left625.maxX) / 2).toBeCloseTo(-38.0, 5);
+    expect(right625.minX).toBeCloseTo(34.85, 5);
+    expect(right625.maxX).toBeCloseTo(41.15, 5);
+    expect((right625.minX + right625.maxX) / 2).toBeCloseTo(38.0, 5);
+    expect(right625.minY).toBeCloseTo(-8.45, 5);
+    expect(right625.maxY).toBeCloseTo(3.05, 5);
+
+    // Full plate pipeline with default 0.5 / 0.25 mm fillets produces 0 clamped corners
+    let doc = createEmptyDocument("Choc V1 2U");
+    (doc.nodes[doc.rootGroupId] as GroupNode).switchType = "Kailh Choc V1 (CPG13500)";
+    doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
+    const plate = await buildPlateGeometry(doc, null, {
+      targetGroupId: doc.rootGroupId,
+      outlineMode: "bounding-box",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0.5,
+      convexFilletMm: 0.25,
+      kerfMm: 0,
+      combineCutouts: true,
+      useLocalGroupOrientation: true,
+    });
+    expect(plate.cutouts).toHaveLength(3); // 1 switch + 2 non-overlapping stepped stabs
+    expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+  });
+
+  it("generates Kailh Choc V2 PCB-Mounted stabilizer (2U only) and merges cleanly with 14×14 switch cutout", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D("19.05"),
+      pitchYMm: D("19.05"),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    const chocV2PcbGen = getStabilizerDef("choc-v2-pcb").generator;
+
+    // Only 2U..2.75U (<3U) emit cutouts; 1U and 6.25U emit nothing
+    expect(
+      chocV2PcbGen.generate({ ...baseCtx, widthU: D(1), effectiveWidthU: D(1) }),
+    ).toHaveLength(0);
+    expect(
+      chocV2PcbGen.generate({ ...baseCtx, widthU: D("6.25"), effectiveWidthU: D("6.25") }),
+    ).toHaveLength(0);
+
+    const polys2u = chocV2PcbGen.generate(baseCtx);
+    expect(polys2u).toHaveLength(1);
+    const b = polyBounds(polys2u[0]!);
+    expect(b.minX).toBeCloseTo(-14.9356, 4);
+    expect(b.maxX).toBeCloseTo(14.9356, 4);
+    expect(b.minY).toBeCloseTo(-9.45, 4); // pill apex pointing up (-6.41875 - 3.03125)
+    expect(b.maxY).toBeCloseTo(10.85, 4);
+    // Center connecting bar bottom sits at y = 9.85 (1.0 mm step above 10.85 leg bottoms)
+    const barBottomVerts = polys2u[0]!.filter((p) => Math.abs(p.y - 9.85) < 1e-4);
+    expect(barBottomVerts).toHaveLength(2);
+    expect(Math.abs(barBottomVerts[0]!.x - barBottomVerts[1]!.x)).toBeCloseTo(17.7462, 4);
+
+    // Combined with 14×14 mm Choc V2 switch cutout: merges into 1 cutout with 2 reconstructed pill ARCs (R = 3.03125)
+    let doc = createEmptyDocument("Choc V2 PCB 2U");
+    (doc.nodes[doc.rootGroupId] as GroupNode).switchType = "Kailh Choc V2 (CPG135301)";
+    doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
+    const plate = await buildPlateGeometry(doc, null, {
+      targetGroupId: doc.rootGroupId,
+      outlineMode: "bounding-box",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0.5,
+      convexFilletMm: 0.25,
+      kerfMm: 0,
+      combineCutouts: true,
+      useLocalGroupOrientation: true,
+    });
+
+    expect(plate.cutouts).toHaveLength(1);
+    const merged = plate.cutouts[0]!;
+    expect(merged.aabb.maxX - merged.aabb.minX).toBeCloseTo(29.8712, 3);
+    expect(merged.aabb.maxY - merged.aabb.minY).toBeCloseTo(20.3, 3); // -9.45 to +10.85
+    const pillArcs = merged.contour.segments.filter(
+      (s) => s.type === "arc" && Math.abs(s.radius - 3.03125) < 0.01,
+    );
+    expect(pillArcs).toHaveLength(2);
+    expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
   });
 });

@@ -18,5 +18,7 @@ export const ALL_SWITCH_TYPES = [
   "Gateron Low Profile 2.0",
   "Gateron Low Profile 3.0",
   "Alps SKCM/L",
+  "Omron B3G/-S",
+  "NMB Hi-Tek 725",
 ] as const;
 export type SwitchType = (typeof ALL_SWITCH_TYPES)[number];
