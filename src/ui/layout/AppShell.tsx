@@ -150,7 +150,7 @@ export function AppShell() {
             </span>
           </button>
           <div class="hidden flex-col leading-[1.2] sm:flex">
-            <span class="text-[11px] font-medium text-text">by ai03</span>
+            <span class="text-[11px] font-medium text-text">V0.2 by ai03</span>
             <span class="text-[11px] font-medium text-text-muted">kbplan.ai03.com</span>
           </div>
         </div>

@@ -202,7 +202,7 @@ describe("Cutout generators, auto-orient & quirks", () => {
     expect(alpsVert.height).toBeCloseTo(15.5, 5);
 
     // NMB Hi-Tek 725: 15.62 × 15.62 square + chamfered top notch (y ∈ [-8.31, +7.81])
-    const hiTekPoly = getSwitchCutoutStyleDef("hitek-725-4th").generator.generate(baseCtx)[0]!;
+    const hiTekPoly = getSwitchCutoutStyleDef("hitek-725").generator.generate(baseCtx)[0]!;
     expect(hiTekPoly).toHaveLength(8);
     const hiTek = polyBounds(hiTekPoly);
     expect(hiTek.minX).toBeCloseTo(-7.81, 5);
@@ -599,7 +599,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     };
 
     // 2U spacing (±13.6525 mm)
-    const stabs2u = getStabilizerDef("hitek-725").generator.generate(baseCtx);
+    const stabs2u = getStabilizerDef("hitek-725-4th").generator.generate(baseCtx);
     expect(stabs2u).toHaveLength(2);
     const left2u = polyBounds(stabs2u[0]!);
     const right2u = polyBounds(stabs2u[1]!);
@@ -611,7 +611,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect(right2u.maxX).toBeCloseTo(12.5349 + 3.5814, 4);
 
     // 2.75U+ spacing (±20.661 mm)
-    const stabs275 = getStabilizerDef("hitek-725").generator.generate({
+    const stabs275 = getStabilizerDef("hitek-725-4th").generator.generate({
       ...baseCtx,
       widthU: D("2.75"),
       effectiveWidthU: D("2.75"),
@@ -632,7 +632,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect(filleted.clampedCornerCount).toBe(0);
 
     // 7U spacebar: 2 outer dummy-switch cutouts at ±57.15 mm + 2 inner 12.7×6.35 mm rects at (±39.418125, -2.50875)
-    const stabs7u = getStabilizerDef("hitek-725").generator.generate({
+    const stabs7u = getStabilizerDef("hitek-725-4th").generator.generate({
       ...baseCtx,
       widthU: D(7),
       effectiveWidthU: D(7),
@@ -654,7 +654,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect((inner7Left.minY + inner7Left.maxY) / 2).toBeCloseTo(-2.50875, 5);
 
     // 8U spacebar: 2 outer dummy-switch cutouts at ±66.675 mm + 2 inner 12.7×6.35 mm rects at (±48.943125, -2.50875)
-    const stabs8u = getStabilizerDef("hitek-725").generator.generate({
+    const stabs8u = getStabilizerDef("hitek-725-4th").generator.generate({
       ...baseCtx,
       widthU: D(8),
       effectiveWidthU: D(8),
@@ -686,7 +686,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
         offsetY: "1",
       },
     };
-    const baeSwitchPolys = getSwitchCutoutStyleDef("hitek-725-4th").generator.generate(baeCtx);
+    const baeSwitchPolys = getSwitchCutoutStyleDef("hitek-725").generator.generate(baeCtx);
     expect(baeSwitchPolys).toHaveLength(1);
     const baeSw = polyBounds(baeSwitchPolys[0]!);
     expect(baeSw.minX).toBeCloseTo(-12.8225, 4); // notch faces left (-4.5125 - 8.31)
@@ -694,7 +694,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect(baeSw.minY).toBeCloseTo(-8.06, 4);    // top edge (-0.25 - 7.81)
     expect(baeSw.maxY).toBeCloseTo(7.56, 4);     // bottom edge (-0.25 + 7.81)
 
-    const baeStabPolys = getStabilizerDef("hitek-725").generator.generate(baeCtx);
+    const baeStabPolys = getStabilizerDef("hitek-725-4th").generator.generate(baeCtx);
     expect(baeStabPolys).toHaveLength(2);
     const baeLeftStab = polyBounds(baeStabPolys[0]!);
     const baeRightStab = polyBounds(baeStabPolys[1]!);
