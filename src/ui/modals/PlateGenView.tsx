@@ -588,6 +588,12 @@ export function PlateGenView() {
     <div class="flex min-h-0 flex-1 overflow-hidden">
       {/* Left Plate Settings Panel */}
       <aside class="flex w-84 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border bg-navbar p-4">
+        <div class="text-xs leading-relaxed">
+          <div class="flex flex-row items-top gap-1.25">
+            <h2 class="text text-[18px] font-[475]">Plate Generator</h2>
+            <p class="text-[10px] text-text-muted">V3.0</p>
+          </div>
+        </div>
         {/* Target Group */}
         <div class="flex flex-col gap-3 border-b border-border pb-3">
           <FieldWrapper label="Target Group">

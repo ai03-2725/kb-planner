@@ -75,6 +75,9 @@ function buildChocV1SideCutout(centerX: PrecDecimalValue): Poly2D {
  * Kailh Choc V1 (CPG13500) stabilizer cutouts:
  * - 2U..<6.25U: 24 mm center-to-center (`±12 mm`)
  * - >=6.25U: 76 mm center-to-center (`±38 mm`)
+ *
+ * Cutout dimensions derived from `keebio/Keebio-Parts.pretty`
+ * (https://github.com/keebio/Keebio-Parts.pretty) — Copyright (c) 2018 Keebio, MIT License.
  */
 export const stabilizerChocV1Generator: CutoutGenerator = {
   generate(ctx: CutoutGeneratorContext): Poly2D[] {
@@ -102,6 +105,9 @@ export const stabilizerChocV1Generator: CutoutGenerator = {
  * - Left & right pill arcs: centers `(±11.90435, -6.41875)`, radius `3.03125 mm` (apex `y = -9.45 mm`)
  * - Outer legs: `x ∈ [±8.8731, ±14.9356]`, bottom at `y = +10.85 mm`
  * - Center connecting bar: `x ∈ [-8.8731, +8.8731]`, `y ∈ [+4.74375, +9.85]`
+ *
+ * Cutout dimensions derived from `Salicylic-acid3/KiCAD_FootPrint`
+ * (https://github.com/Salicylic-acid3/KiCAD_FootPrint) — Copyright 2020 Salicylic_acid3, MIT License.
  */
 export const stabilizerChocV2PcbMountGenerator: CutoutGenerator = {
   generate(ctx: CutoutGeneratorContext): Poly2D[] {
@@ -145,6 +151,76 @@ export const stabilizerChocV2PcbMountGenerator: CutoutGenerator = {
       [-innerX, 9.85],
       [-innerX, 10.85],
       [-outerX, 10.85],
+    ]);
+
+    let polys: Poly2D[] = [poly];
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};
+
+function getGateronLpHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
+  if (keySizeU.gte("6.25")) return D("50");
+  if (keySizeU.gte(2)) return D("12");
+  return null;
+}
+
+/**
+ * Gateron Low Profile 2.0 / 3.0 stabilizer cutout per official datasheet.
+ * Single closed 20-vertex dumbbell polygon (Y-down mm, clip notches pointing downward toward +Y):
+ * - 2U..<6.25U: 24 mm center-to-center (`±12 mm`)
+ * - >=6.25U: 100 mm center-to-center (`±50 mm`)
+ * - Outer housings: `width = 6.0 mm` (`s ± 3.0`), `y ∈ [-5.65, +6.85]`
+ * - Bottom clip notches: `width = 1.70 mm` (`s ± 0.85`), `y ∈ [+6.85, +8.025]`
+ * - Center wire channel bar: `y ∈ [+0.15, +2.65]`
+ */
+export const stabilizerGateronLpGenerator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    const s = getGateronLpHalfSpacingMm(ctx.effectiveWidthU);
+    if (!s) return [];
+
+    const negS = s.neg();
+    const xOuter = D("3");
+    const xNotch = D("0.85");
+
+    const yTop = D("-5.65");
+    const barTop = D("0.15");
+    const barBottom = D("2.65");
+    const yBot = D("6.85");
+    const yNotchBot = D("8.025");
+
+    const poly = polygonCutout([
+      // Left housing top edge
+      [negS.minus(xOuter), yTop],
+      [negS.plus(xOuter), yTop],
+      [negS.plus(xOuter), barTop],
+      // Wire channel top to right housing
+      [s.minus(xOuter), barTop],
+      [s.minus(xOuter), yTop],
+      // Right housing clockwise
+      [s.plus(xOuter), yTop],
+      [s.plus(xOuter), yBot],
+      [s.plus(xNotch), yBot],
+      [s.plus(xNotch), yNotchBot],
+      [s.minus(xNotch), yNotchBot],
+      [s.minus(xNotch), yBot],
+      [s.minus(xOuter), yBot],
+      [s.minus(xOuter), barBottom],
+      // Wire channel bottom back to left housing
+      [negS.plus(xOuter), barBottom],
+      [negS.plus(xOuter), yBot],
+      // Left housing bottom & notch clockwise back to start
+      [negS.plus(xNotch), yBot],
+      [negS.plus(xNotch), yNotchBot],
+      [negS.minus(xNotch), yNotchBot],
+      [negS.minus(xNotch), yBot],
+      [negS.minus(xOuter), yBot],
     ]);
 
     let polys: Poly2D[] = [poly];

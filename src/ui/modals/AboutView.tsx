@@ -91,6 +91,56 @@ export function AboutView() {
           </div>
         </section>
 
+        {/* Plate Generator Credits */}
+        <section class="rounded-[6px] border border-border bg-panel p-5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            Plate Generator V3 Credits
+          </h2>
+
+          <div class="mt-3 space-y-3 text-xs leading-relaxed text-text-muted">
+            <p>
+              The plate generator in this tool builds upon the{" "}
+              <a
+                href="https://kbplate.ai03.com"
+                target="_blank"
+                rel="noreferrer"
+                class="text-accent hover:underline"
+              >
+                previous second generation ai03 plate generator
+              </a>,{" "}
+              adding new switch/stabilizers and improving functionality.<br/>
+              A huge thanks to those who have made the journey possible:
+            </p>
+
+            <div>
+              <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
+                <li>Contributors to the <a class="text-accent hover:underline" href="https://github.com/ai03-2725/another-keyboard-builder">first generation plate generator</a>{" "}
+                  - <a class="text-accent hover:underline" href="https://github.com/huygn">huygn</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/jrhe">jrhe</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/fcoury">fcoury</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://www.instagram.com/amtra5keyboards/">Amtra5</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/MxBlu">Mxblue</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/nooges">Bakingpy</a> (<a class="text-accent hover:underline" href="https://keeb.io">Keebio</a>),{" "}
+                  Senter,{" "} {/* Could not find links to accredit properly - please reach out and I'll fix */}
+                  <a class="text-accent hover:underline" href="https://www.instagram.com/pwner_/">Pwner</a> (<a class="text-accent hover:underline" href="https://ionkeyboards.com">Ion Keyboards</a>),{" "}
+                  Kevinplus (<a class="text-accent hover:underline" href="https://typeplus.com">TypePlus</a>)
+                </li>
+                <li>Contributors to the <a class="text-accent hover:underline" href="https://github.com/ai03-2725/yet-another-keyboard-builder">second generation plate generator</a>{" "}
+                  - <a class="text-accent hover:underline" href="https://github.com/AlexD97">AlexD97</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/jridgewell">jridgewell</a>,{" "}
+                  <a class="text-accent hover:underline" href="https://github.com/silvinor">silvinor</a>,{" "}
+                </li>
+                <li><a class="text-accent hover:underline" href="https://github.com/keebio/Keebio-Parts.pretty">Keebio's KiCad Library</a> for Choc V1 plate cutout dimensions</li>
+                {/* Temporarily disabled while Choc V2 PCB-mounted stabilizers are disabled in catalog.ts */}
+                {/* <li><a class="text-accent hover:underline" href="https://github.com/Salicylic-acid3/KiCAD_FootPrint">Salicylic_acid3's KiCad Footprint Library</a> for Choc V2 PCB-mounted stabilizer dimensions</li> */}
+                <li><a class="text-accent hover:underline" href="https://green-keys.info/en/japan-layout-alliance/">JLA</a> for 4.25/4.5U spacebar spec</li>
+                <li>TheInverseKey (<a class="text-accent hover:underline" href="https://vintkeys.ca/">Vintkeys</a>, <a class="text-accent hover:underline" href="https://wiki.vintkeys.ca">Wiki</a>), <a class="text-accent hover:underline" href="https://github.com/engicoder">Engicoder</a>, <a class="text-accent hover:underline" href="https://www.youtube.com/@mcmaxmcmc">mcmaxmcmc</a>, and many others for Hi-Tek 725 information (partially derived from the <a class="text-accent hover:underline" href="https://github.com/ai03-2725/Celestine">Celestine</a> project)</li>
+                
+              </ul>
+            </div>
+          </div>
+        </section>
+
         {/* Collapsible Third-Party Licenses Dropdown */}
         <section class="overflow-hidden rounded-[6px] border border-border bg-panel">
           <button
@@ -101,8 +151,8 @@ export function AboutView() {
             <div>
               <h2 class="text-sm font-semibold text-text">Third-Party Open-Source Licenses</h2>
               <p class="mt-0.5 text-[11px] text-text-muted">
-                {THIRD_PARTY_LICENSES.length} third-party libraries and bundled fonts used in this
-                application
+                {THIRD_PARTY_LICENSES.length} third-party libraries, bundled fonts, and references
+                used in this application
               </p>
             </div>
             <span class="inline-flex items-center gap-1 rounded-[4px] border border-border bg-input px-2 py-1 text-xs font-medium text-text">
@@ -124,7 +174,11 @@ export function AboutView() {
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                           <span class="text-xs font-semibold text-text">{pkg.name}</span>
-                          <span class="font-mono text-[10px] text-text-muted">v{pkg.version}</span>
+                          <Show when={pkg.version}>
+                            {(ver) => (
+                              <span class="font-mono text-[10px] text-text-muted">v{ver()}</span>
+                            )}
+                          </Show>
                           <span class="rounded-[4px] border border-border bg-control px-1.5 py-px text-[10px] text-text-muted">
                             {pkg.category}
                           </span>

@@ -11,8 +11,10 @@ import { createEmptyDocument } from "../src/model/defaults";
 import { resolveKeyAttributes, resolveManufacturingAttributes } from "../src/model/resolve";
 import type { GroupNode, KeyNode } from "../src/model/schema";
 import { deserializeDocument, serializeDocument } from "../src/model/serialize";
+import { unionCutoutPolygons } from "../src/plate/boolean";
 import { buildPlateGeometry } from "../src/plate/builder";
 import { getStabilizerDef, getSwitchCutoutStyleDef } from "../src/plate/catalog";
+import { stabilizerChocV2PcbMountGenerator } from "../src/plate/cutouts/stabilizers";
 import { exportPlateDxf } from "../src/plate/exportDxf";
 import { exportPlateSvg } from "../src/plate/exportSvg";
 import { computeContourAabb, filletCutoutPolygon } from "../src/plate/fillet";
@@ -797,7 +799,7 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
       quirks: new Set<"mx-6u-offcenter">(),
     };
 
-    const chocV2PcbGen = getStabilizerDef("choc-v2-pcb").generator;
+    const chocV2PcbGen = stabilizerChocV2PcbMountGenerator;
 
     // Only 2U..2.75U (<3U) emit cutouts; 1U and 6.25U emit nothing
     expect(
@@ -820,28 +822,83 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     expect(Math.abs(barBottomVerts[0]!.x - barBottomVerts[1]!.x)).toBeCloseTo(17.7462, 4);
 
     // Combined with 14×14 mm Choc V2 switch cutout: merges into 1 cutout with 2 reconstructed pill ARCs (R = 3.03125)
-    let doc = createEmptyDocument("Choc V2 PCB 2U");
-    (doc.nodes[doc.rootGroupId] as GroupNode).switchType = "Kailh Choc V2 (CPG135301)";
-    doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
-    const plate = await buildPlateGeometry(doc, null, {
-      targetGroupId: doc.rootGroupId,
-      outlineMode: "bounding-box",
-      outlinePaddingMm: 0,
-      concaveFilletMm: 0.5,
-      convexFilletMm: 0.25,
-      kerfMm: 0,
-      combineCutouts: true,
-      useLocalGroupOrientation: true,
-    });
-
-    expect(plate.cutouts).toHaveLength(1);
-    const merged = plate.cutouts[0]!;
-    expect(merged.aabb.maxX - merged.aabb.minX).toBeCloseTo(29.8712, 3);
-    expect(merged.aabb.maxY - merged.aabb.minY).toBeCloseTo(20.3, 3); // -9.45 to +10.85
-    const pillArcs = merged.contour.segments.filter(
+    const sw14 = getSwitchCutoutStyleDef("choc-v2-14").generator.generate(baseCtx);
+    const mergedPolys = await unionCutoutPolygons([...sw14, ...polys2u]);
+    expect(mergedPolys).toHaveLength(1);
+    const filleted = filletCutoutPolygon(mergedPolys[0]!.poly, 0.5, 0.25);
+    const mergedAabb = computeContourAabb(filleted.contour);
+    expect(mergedAabb.maxX - mergedAabb.minX).toBeCloseTo(29.8712, 3);
+    expect(mergedAabb.maxY - mergedAabb.minY).toBeCloseTo(20.3, 3); // -9.45 to +10.85
+    const pillArcs = filleted.contour.segments.filter(
       (s) => s.type === "arc" && Math.abs(s.radius - 3.03125) < 0.01,
     );
     expect(pillArcs).toHaveLength(2);
-    expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+    expect(filleted.clampedCornerCount).toBe(0);
+  });
+
+  it("generates Gateron Low Profile 2.0 / 3.0 stabilizers for 2U (24 mm) and 6.25U (100 mm)", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D("19.05"),
+      pitchYMm: D("19.05"),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    const glpGen = getStabilizerDef("gateron-lp").generator;
+
+    // 1U produces no stabilizer cutout
+    expect(
+      glpGen.generate({ ...baseCtx, widthU: D(1), effectiveWidthU: D(1) }),
+    ).toHaveLength(0);
+
+    // 2U: 20-vertex closed dumbbell at ±12 mm (x ∈ [-15, +15], y ∈ [-5.65, +8.025])
+    const stabs2u = glpGen.generate(baseCtx);
+    expect(stabs2u).toHaveLength(1);
+    expect(stabs2u[0]).toHaveLength(20);
+    const b2 = polyBounds(stabs2u[0]!);
+    expect(b2.minX).toBeCloseTo(-15, 5);
+    expect(b2.maxX).toBeCloseTo(15, 5);
+    expect(b2.minY).toBeCloseTo(-5.65, 5);
+    expect(b2.maxY).toBeCloseTo(8.025, 5);
+
+    // 6.25U: same shape at ±50 mm (100 mm center-to-center -> x ∈ [-53, +53])
+    const stabs625 = glpGen.generate({
+      ...baseCtx,
+      widthU: D("6.25"),
+      effectiveWidthU: D("6.25"),
+    });
+    expect(stabs625).toHaveLength(1);
+    expect(stabs625[0]).toHaveLength(20);
+    const b625 = polyBounds(stabs625[0]!);
+    expect(b625.minX).toBeCloseTo(-53, 5);
+    expect(b625.maxX).toBeCloseTo(53, 5);
+    expect(b625.minY).toBeCloseTo(-5.65, 5);
+    expect(b625.maxY).toBeCloseTo(8.025, 5);
+
+    // Full plate build for both GLP 2.0 and GLP 3.0 defaults to gateron-lp and merges cleanly with 14×14 switch
+    for (const sw of ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0"] as const) {
+      let doc = createEmptyDocument(sw);
+      (doc.nodes[doc.rootGroupId] as GroupNode).switchType = sw;
+      doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
+      const plate = await buildPlateGeometry(doc, null, {
+        targetGroupId: doc.rootGroupId,
+        outlineMode: "bounding-box",
+        outlinePaddingMm: 0,
+        concaveFilletMm: 0.5,
+        convexFilletMm: 0.25,
+        kerfMm: 0,
+        combineCutouts: true,
+        useLocalGroupOrientation: true,
+      });
+      expect(plate.cutouts).toHaveLength(1);
+      const merged = plate.cutouts[0]!;
+      expect(merged.aabb.maxX - merged.aabb.minX).toBeCloseTo(30, 4);
+      expect(merged.aabb.maxY - merged.aabb.minY).toBeCloseTo(15.025, 4); // -7.0 to +8.025
+      expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+    }
   });
 });

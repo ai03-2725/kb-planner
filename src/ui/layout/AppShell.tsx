@@ -50,7 +50,7 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
   {
     id: "plate-gen",
     label: "Plate Generator",
-    description: "Generate CAD-ready DXF and SVG switch plates",
+    description: "Generate switch plate data",
     icon: "blueprint",
   },
   {

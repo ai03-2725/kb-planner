@@ -13,6 +13,7 @@ import {
   stabilizerAlpsAt101Generator,
   stabilizerChocV1Generator,
   stabilizerChocV2PcbMountGenerator,
+  stabilizerGateronLpGenerator,
   stabilizerHiTek725Generator,
   stabilizerMxBasicGenerator,
   stabilizerMxSmallGenerator,
@@ -252,6 +253,13 @@ export const STABILIZER_CATALOG = {
   //   switchTypes: ["Kailh Choc V2 (CPG135301)"],
   //   generator: stabilizerChocV2PcbMountGenerator,
   // },
+  "gateron-lp": {
+    label: "Gateron Low Profile",
+    description:
+      "Gateron Low Profile plate-mount stabilizer cutout per official datasheet (24 mm center-to-center for 2U+, 100 mm for 6.25U+)",
+    switchTypes: ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0"],
+    generator: stabilizerGateronLpGenerator,
+  },
   "alps-aek": {
     label: "Alps AEK",
     description:
@@ -291,8 +299,8 @@ export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
   "Cherry MX": "mx-basic",
   "Kailh Choc V1 (CPG13500)": "choc-v1",
   "Kailh Choc V2 (CPG135301)": "none",
-  "Gateron Low Profile 2.0": "none",
-  "Gateron Low Profile 3.0": "none",
+  "Gateron Low Profile 2.0": "gateron-lp",
+  "Gateron Low Profile 3.0": "gateron-lp",
   "Alps SKCM/L": "alps-aek",
   "Omron B3G/-S": "alps-at101",
   "NMB Hi-Tek 725": "hitek-725",

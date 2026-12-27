@@ -1,7 +1,7 @@
 export interface ThirdPartyPackageLicense {
   name: string;
-  version: string;
-  category: "Library" | "Font";
+  version?: string;
+  category: "Library" | "Font" | "Reference";
   license: "MIT" | "Apache-2.0" | "OFL-1.1" | "BSL-1.0";
   author: string;
   url: string;
@@ -144,6 +144,25 @@ export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
     url: "https://fonts.google.com/noto",
     notes: "International script and keyboard Unicode symbol fallback fonts.",
   },
+
+  // Reference Specifications & Footprints
+  {
+    name: "Keebio-Parts.pretty",
+    category: "Reference",
+    license: "MIT",
+    author: "Copyright (c) 2018 Keebio",
+    url: "https://github.com/keebio/Keebio-Parts.pretty",
+    notes: "Reference footprint dimensions for Kailh Choc V1 (CPG13500) stabilizers.",
+  },
+  // Temporarily disabled while Choc V2 PCB-mounted stabilizers are disabled in catalog.ts
+  // {
+  //   name: "KiCAD_FootPrint",
+  //   category: "Reference",
+  //   license: "MIT",
+  //   author: "Copyright 2020 Salicylic_acid3",
+  //   url: "https://github.com/Salicylic-acid3/KiCAD_FootPrint",
+  //   notes: "Reference footprint dimensions for Kailh Choc V2 (CPG135301) PCB-mounted stabilizers.",
+  // },
 ];
 
 export const LICENSE_TEXTS: Record<"MIT" | "Apache-2.0" | "OFL-1.1" | "BSL-1.0", string> = {
