@@ -256,8 +256,8 @@ export const STABILIZER_CATALOG = {
   "gateron-lp": {
     label: "Gateron Low Profile",
     description:
-      "Gateron Low Profile plate-mount stabilizer cutout per official datasheet (24 mm center-to-center for 2U+, 100 mm for 6.25U+)",
-    switchTypes: ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0"],
+      "Gateron Low Profile plate-mount stabilizer cutout. Might work with Kailh Choc V2 (untested).",
+    switchTypes: ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0", "Kailh Choc V2 (CPG135301)"],
     generator: stabilizerGateronLpGenerator,
   },
   "alps-aek": {
