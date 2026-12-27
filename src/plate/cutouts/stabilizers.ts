@@ -21,7 +21,7 @@ export function getMxStabilizerHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDe
 
 function getAlpsAekHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
   if (keySizeU.gte("6.5")) return D("45.3");
-  if (keySizeU.gte("6.25")) return D("41.86");
+  if (keySizeU.gte("4.75")) return D("30"); // Placeholder
   if (keySizeU.gte(2)) return D("14");
   if (keySizeU.gte("1.75")) return D("12");
   return null;
@@ -210,6 +210,18 @@ export const stabilizerMxSpecGenerator: CutoutGenerator = {
     return polys;
   },
 };
+
+/**
+ * Costar stabilizer cutouts (width 3.3, y ∈ [-6.45, +7.75] in Y-down).
+ */
+export const costarGenerator: CutoutGenerator =
+  createSymmetricRectStabilizerGenerator({
+    widthMm: "3.30",
+    topMm: "-6.45",
+    bottomMm: "7.75",
+    getHalfSpacingMm: getMxStabilizerHalfSpacingMm,
+    supportMxBigAssEnter: true,
+  });
 
 /**
  * Alps AEK stabilizer cutouts (2.67 × 5.21 mm rects, y ∈ [+3.875, +9.085] in Y-down).

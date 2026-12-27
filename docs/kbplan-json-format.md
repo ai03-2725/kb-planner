@@ -99,7 +99,7 @@ All enum values are case-sensitive exact string literals:
 | `LegendFontId` | `"google-sans-flex"`, `"inter"`, `"outfit"`, `"line-seed-jp"`, `"noto-sans"` | Curated self-hosted typeface ID (see table below). |
 | `SwitchType` | `"Cherry MX"`, `"Kailh Choc V1 (CPG13500)"`, `"Kailh Choc V2 (CPG135301)"`, `"Gateron Low Profile 2.0"`, `"Gateron Low Profile 3.0"`, `"Alps SKCM/L"` | Manufacturing switch footprint identifier. |
 | `SwitchCutoutStyleId` | `"mx-14"`, `"choc-v1-13.8"`, `"choc-v1-14"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"` | Plate switch cutout style identifier (compatibility-filtered by resolved `SwitchType`). |
-| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"alps-aek"`, `"alps-at101"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
+| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"costar"`, `"alps-aek"`, `"alps-at101"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
 | `SwitchQuirkId` | `"mx-6u-offcenter"` | Per-key manufacturing quirk identifier passed to switch/stabilizer cutout generators. |
 | `LegendPosition` | `"top-left"`, `"top-center"`, `"top-right"`, `"center-left"`, `"center-center"`, `"center-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`, `"front-left"`, `"front-center"`, `"front-right"` | 12 legend slots (9 top-surface + 3 front-bevel). |
 
@@ -553,6 +553,7 @@ The schema below captures all structural, type, enum, and string-format constrai
         "mx-basic",
         "mx-small",
         "mx-spec",
+        "costar",
         "alps-aek",
         "alps-at101"
       ]

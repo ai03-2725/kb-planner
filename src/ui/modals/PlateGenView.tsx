@@ -19,6 +19,8 @@ import {
 } from "../../model/schema";
 import { buildPlateGeometry } from "../../plate/builder";
 import {
+  getDefaultStabilizerType,
+  getDefaultSwitchCutoutStyle,
   getStabilizersForSwitch,
   getSwitchCutoutStylesForSwitch,
   SWITCH_QUIRK_CATALOG,
@@ -37,6 +39,7 @@ import { DecimalInput } from "../primitives/DecimalInput";
 import { FieldWrapper } from "../primitives/FieldWrapper";
 import { PhIcon } from "../primitives/PhIcon";
 import { QuirksMultiSelect } from "../primitives/QuirksMultiSelect";
+import { RichSelect } from "../primitives/RichSelect";
 import { Select } from "../primitives/Select";
 import {
   buildTargetGroupOptions,
@@ -936,18 +939,25 @@ export function PlateGenView() {
                   label="Switch Cutout Style"
                   inherited={kd().attrs.switchCutoutStyle.inheritedFrom !== null}
                   canRevert={kd().key.switchCutoutStyle !== undefined}
-                  disabled={kd().cutoutStyles.length <= 1}
                   onRevert={() =>
                     mutateEditingKey((k) => {
                       delete k.switchCutoutStyle;
                     }, "Reset key switch cutout style")
                   }
                 >
-                  <Select<SwitchCutoutStyleId>
+                  <RichSelect<SwitchCutoutStyleId>
+                    class="w-full"
                     value={kd().attrs.switchCutoutStyle.value}
                     inherited={kd().attrs.switchCutoutStyle.inheritedFrom !== null}
-                    disabled={kd().cutoutStyles.length <= 1}
-                    options={kd().cutoutStyles.map((s) => ({ value: s.id, label: s.label }))}
+                    options={kd().cutoutStyles.map((s) => ({
+                      value: s.id,
+                      label: s.label,
+                      description: s.description,
+                      badge:
+                        getDefaultSwitchCutoutStyle(kd().attrs.switchType.value) === s.id
+                          ? "Default"
+                          : undefined,
+                    }))}
                     onChange={(style) =>
                       mutateEditingKey((k) => {
                         k.switchCutoutStyle = style;
@@ -962,17 +972,28 @@ export function PlateGenView() {
                     inherited={kd().attrs.stabilizerType.inheritedFrom !== null}
                     canRevert={kd().key.stabilizerType !== undefined}
                     disabled={kd().stabilizers.length <= 1}
+                    disabledReason="No stabilizers available for this switch type"
                     onRevert={() =>
                       mutateEditingKey((k) => {
                         delete k.stabilizerType;
                       }, "Reset key stabilizer type")
                     }
                   >
-                    <Select<StabilizerTypeId>
+                    <RichSelect<StabilizerTypeId>
+                      class="w-full"
                       value={kd().attrs.stabilizerType.value}
                       inherited={kd().attrs.stabilizerType.inheritedFrom !== null}
                       disabled={kd().stabilizers.length <= 1}
-                      options={kd().stabilizers.map((s) => ({ value: s.id, label: s.label }))}
+                      disabledReason="No stabilizers available for this switch type"
+                      options={kd().stabilizers.map((s) => ({
+                        value: s.id,
+                        label: s.label,
+                        description: s.description,
+                        badge:
+                          getDefaultStabilizerType(kd().attrs.switchType.value) === s.id
+                            ? "Default"
+                            : undefined,
+                      }))}
                       onChange={(stab) =>
                         mutateEditingKey((k) => {
                           k.stabilizerType = stab;

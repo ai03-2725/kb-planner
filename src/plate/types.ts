@@ -1,14 +1,12 @@
 import type { PrecDecimalValue } from "../engine/decimal";
+import type { NodeId, PlateOutlineMode } from "../model/schema";
+import type { SecondaryElement, SwitchType } from "../model/switchTypes";
+import type { ContourPath, Point2D, Rect2D } from "../render/types";
 import type {
-  NodeId,
-  PlateOutlineMode,
-  SecondaryElement,
   StabilizerTypeId,
   SwitchCutoutStyleId,
   SwitchQuirkId,
-  SwitchType,
-} from "../model/schema";
-import type { ContourPath, Point2D, Rect2D } from "../render/types";
+} from "./catalog";
 
 /**
  * A closed 2D polygon in Y-down physical millimeters.
@@ -44,24 +42,30 @@ export interface CutoutGenerator {
   generate(ctx: CutoutGeneratorContext): Poly2D[];
 }
 
-export interface SwitchCutoutStyleDef {
+export interface SwitchCutoutStyleCatalogEntry {
+  label: string;
+  description: string;
+  switchTypes: readonly SwitchType[];
+  generator: CutoutGenerator;
+}
+
+export interface SwitchCutoutStyleDef extends SwitchCutoutStyleCatalogEntry {
   id: SwitchCutoutStyleId;
+}
+
+export interface StabilizerCatalogEntry {
   label: string;
   description: string;
   switchTypes: readonly SwitchType[];
   generator: CutoutGenerator;
 }
 
-export interface StabilizerDef {
+export interface StabilizerDef extends StabilizerCatalogEntry {
   id: StabilizerTypeId;
-  label: string;
-  description: string;
-  switchTypes: readonly SwitchType[];
-  generator: CutoutGenerator;
 }
 
-export interface SwitchQuirkDef {
-  id: SwitchQuirkId;
+export interface SwitchQuirkCatalogEntry {
+  id: string;
   title: string;
   description: string;
   applicableSwitchTypes: readonly SwitchType[];
@@ -72,6 +76,11 @@ export interface SwitchQuirkDef {
     autoOriented: boolean;
     secondary?: SecondaryElement;
   }) => boolean;
+  conflictsWith?: readonly string[];
+}
+
+export interface SwitchQuirkDef extends SwitchQuirkCatalogEntry {
+  id: SwitchQuirkId;
   conflictsWith?: readonly SwitchQuirkId[];
 }
 

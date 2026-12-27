@@ -121,6 +121,7 @@ src/
     │   ├── PhIcon.tsx                 # Selective Phosphor Icons SVG wrapper (@phosphor-icons/core)
     │   ├── Popover.tsx                # Portaled fixed-position click popover (bottom or right side)
     │   ├── QuirksMultiSelect.tsx      # Portaled searchable multi-select for per-key Switch Quirks
+    │   ├── RichSelect.tsx             # Portaled multi-line single-select with descriptions & badges
     │   ├── Select.tsx                 # Styled select with Mixed/Inherited states
     │   ├── Slider.tsx                 # CAD-styled range slider with active fill, default detent tick, and scale labels
     │   └── UnicodeGlyphPicker.tsx     # Portaled fixed-position symbol picker (escapes overflow-auto)

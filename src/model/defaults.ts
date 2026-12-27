@@ -1,4 +1,12 @@
 import {
+  DEFAULT_STABILIZER_TYPE,
+  DEFAULT_SWITCH_CUTOUT_STYLE,
+  isValidStabilizerTypeForSwitch,
+  isValidSwitchCutoutStyleForSwitch,
+  STABILIZER_TYPES_BY_SWITCH,
+  SWITCH_CUTOUT_STYLES_BY_SWITCH,
+} from "../plate/catalog";
+import {
   CURRENT_SCHEMA_VERSION,
   TOOL_IDENTIFIER,
   type DecimalStr,
@@ -12,11 +20,18 @@ import {
   type NodeId,
   type PlateGenPreferences,
   type SecondaryElement,
-  type StabilizerTypeId,
-  type SwitchCutoutStyleId,
   type SwitchQuirkId,
   type SwitchType,
 } from "./schema";
+
+export {
+  DEFAULT_STABILIZER_TYPE,
+  DEFAULT_SWITCH_CUTOUT_STYLE,
+  isValidStabilizerTypeForSwitch,
+  isValidSwitchCutoutStyleForSwitch,
+  STABILIZER_TYPES_BY_SWITCH,
+  SWITCH_CUTOUT_STYLES_BY_SWITCH,
+};
 
 export const DEFAULT_GRID_GEOMETRY: GridGeometry = {
   pitchX: "19.05",
@@ -72,62 +87,6 @@ export const DEFAULT_LEGEND_FONT_SIZE: DecimalStr = "3.4";
 export const DEFAULT_LEGEND_FONT: LegendFontId = "google-sans-flex";
 export const DEFAULT_SWITCH_TYPE: SwitchType = "Cherry MX";
 export const DEFAULT_STABILIZER_ROTATION: DecimalStr = "0";
-
-export const SWITCH_CUTOUT_STYLES_BY_SWITCH: Record<
-  SwitchType,
-  readonly SwitchCutoutStyleId[]
-> = {
-  "Cherry MX": ["mx-14"],
-  "Kailh Choc V1 (CPG13500)": ["choc-v1-13.8", "choc-v1-14"],
-  "Kailh Choc V2 (CPG135301)": ["choc-v2-14"],
-  "Gateron Low Profile 2.0": ["glp2-14"],
-  "Gateron Low Profile 3.0": ["glp3-14"],
-  "Alps SKCM/L": ["alps-skcm"],
-};
-
-export const DEFAULT_SWITCH_CUTOUT_STYLE: Record<SwitchType, SwitchCutoutStyleId> = {
-  "Cherry MX": "mx-14",
-  "Kailh Choc V1 (CPG13500)": "choc-v1-13.8",
-  "Kailh Choc V2 (CPG135301)": "choc-v2-14",
-  "Gateron Low Profile 2.0": "glp2-14",
-  "Gateron Low Profile 3.0": "glp3-14",
-  "Alps SKCM/L": "alps-skcm",
-};
-
-export const STABILIZER_TYPES_BY_SWITCH: Record<
-  SwitchType,
-  readonly StabilizerTypeId[]
-> = {
-  "Cherry MX": ["mx-basic", "mx-small", "mx-spec", "none"],
-  "Kailh Choc V1 (CPG13500)": ["none"],
-  "Kailh Choc V2 (CPG135301)": ["none"],
-  "Gateron Low Profile 2.0": ["none"],
-  "Gateron Low Profile 3.0": ["none"],
-  "Alps SKCM/L": ["alps-aek", "alps-at101", "none"],
-};
-
-export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
-  "Cherry MX": "mx-basic",
-  "Kailh Choc V1 (CPG13500)": "none",
-  "Kailh Choc V2 (CPG135301)": "none",
-  "Gateron Low Profile 2.0": "none",
-  "Gateron Low Profile 3.0": "none",
-  "Alps SKCM/L": "alps-aek",
-};
-
-export function isValidSwitchCutoutStyleForSwitch(
-  switchType: SwitchType,
-  style: SwitchCutoutStyleId,
-): boolean {
-  return SWITCH_CUTOUT_STYLES_BY_SWITCH[switchType].includes(style);
-}
-
-export function isValidStabilizerTypeForSwitch(
-  switchType: SwitchType,
-  stabType: StabilizerTypeId,
-): boolean {
-  return STABILIZER_TYPES_BY_SWITCH[switchType].includes(stabType);
-}
 
 export function normalizeSwitchQuirks(
   quirks?: readonly SwitchQuirkId[],

@@ -1,7 +1,38 @@
+import {
+  ALL_SECONDARY_MODES,
+  ALL_SWITCH_TYPES,
+  type DecimalStr,
+  type SecondaryElement,
+  type SecondaryMode,
+  type SwitchType,
+} from "./switchTypes";
+import {
+  ALL_STABILIZER_TYPES,
+  ALL_SWITCH_CUTOUT_STYLES,
+  ALL_SWITCH_QUIRKS,
+  type StabilizerTypeId,
+  type SwitchCutoutStyleId,
+  type SwitchQuirkId,
+} from "../plate/catalog";
+
+export {
+  ALL_SECONDARY_MODES,
+  ALL_STABILIZER_TYPES,
+  ALL_SWITCH_CUTOUT_STYLES,
+  ALL_SWITCH_QUIRKS,
+  ALL_SWITCH_TYPES,
+  type DecimalStr,
+  type SecondaryElement,
+  type SecondaryMode,
+  type StabilizerTypeId,
+  type SwitchCutoutStyleId,
+  type SwitchQuirkId,
+  type SwitchType,
+};
+
 export const TOOL_IDENTIFIER = "ai03-kb-planner" as const;
 export const CURRENT_SCHEMA_VERSION = 1 as const;
 
-export type DecimalStr = string;
 export type NodeId = string;
 
 export const ALL_KEYTOP_SHADINGS = ["flat", "spherical", "cylindrical"] as const;
@@ -9,9 +40,6 @@ export type KeytopShading = (typeof ALL_KEYTOP_SHADINGS)[number];
 
 export const ALL_HOMING_TYPES = ["none", "bar", "dot", "scoop"] as const;
 export type HomingType = (typeof ALL_HOMING_TYPES)[number];
-
-export const ALL_SECONDARY_MODES = ["keytop", "stepped"] as const;
-export type SecondaryMode = (typeof ALL_SECONDARY_MODES)[number];
 
 export const ALL_LEGEND_FONTS = [
   "google-sans-flex",
@@ -21,40 +49,6 @@ export const ALL_LEGEND_FONTS = [
   "noto-sans",
 ] as const;
 export type LegendFontId = (typeof ALL_LEGEND_FONTS)[number];
-
-export const ALL_SWITCH_TYPES = [
-  "Cherry MX",
-  "Kailh Choc V1 (CPG13500)",
-  "Kailh Choc V2 (CPG135301)",
-  "Gateron Low Profile 2.0",
-  "Gateron Low Profile 3.0",
-  "Alps SKCM/L",
-] as const;
-export type SwitchType = (typeof ALL_SWITCH_TYPES)[number];
-
-export const ALL_SWITCH_CUTOUT_STYLES = [
-  "mx-14",
-  "choc-v1-13.8",
-  "choc-v1-14",
-  "choc-v2-14",
-  "glp2-14",
-  "glp3-14",
-  "alps-skcm",
-] as const;
-export type SwitchCutoutStyleId = (typeof ALL_SWITCH_CUTOUT_STYLES)[number];
-
-export const ALL_STABILIZER_TYPES = [
-  "none",
-  "mx-basic",
-  "mx-small",
-  "mx-spec",
-  "alps-aek",
-  "alps-at101",
-] as const;
-export type StabilizerTypeId = (typeof ALL_STABILIZER_TYPES)[number];
-
-export const ALL_SWITCH_QUIRKS = ["mx-6u-offcenter"] as const;
-export type SwitchQuirkId = (typeof ALL_SWITCH_QUIRKS)[number];
 
 export const ALL_PLATE_OUTLINE_MODES = ["bounding-box", "tight", "none"] as const;
 export type PlateOutlineMode = (typeof ALL_PLATE_OUTLINE_MODES)[number];
@@ -131,14 +125,6 @@ export interface LegendSlot {
   text: string;
   fontSize?: DecimalStr;
   color?: string;
-}
-
-export interface SecondaryElement {
-  mode: SecondaryMode;
-  width: DecimalStr;
-  height: DecimalStr;
-  offsetX: DecimalStr;
-  offsetY: DecimalStr;
 }
 
 export interface GroupNode {

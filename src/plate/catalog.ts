@@ -1,18 +1,8 @@
-import type {
-  StabilizerTypeId,
-  SwitchCutoutStyleId,
-  SwitchQuirkId,
-  SwitchType,
-} from "../model/schema";
-import {
-  DEFAULT_STABILIZER_TYPE,
-  DEFAULT_SWITCH_CUTOUT_STYLE,
-  STABILIZER_TYPES_BY_SWITCH,
-  SWITCH_CUTOUT_STYLES_BY_SWITCH,
-} from "../model/defaults";
+import { ALL_SWITCH_TYPES, type SwitchType } from "../model/switchTypes";
 import { createRectSwitchGenerator, rectCutout, rotatePolys } from "./primitives";
 import { detectBigAssEnterLayout } from "./cutouts/bigAssEnter";
 import {
+  costarGenerator,
   stabilizerAlpsAekGenerator,
   stabilizerAlpsAt101Generator,
   stabilizerMxBasicGenerator,
@@ -20,7 +10,41 @@ import {
   stabilizerMxSpecGenerator,
   stabilizerNoneGenerator,
 } from "./cutouts/stabilizers";
-import type { CutoutGenerator, StabilizerDef, SwitchCutoutStyleDef, SwitchQuirkDef } from "./types";
+import type {
+  CutoutGenerator,
+  StabilizerCatalogEntry,
+  StabilizerDef,
+  SwitchCutoutStyleCatalogEntry,
+  SwitchCutoutStyleDef,
+  SwitchQuirkCatalogEntry,
+  SwitchQuirkDef,
+} from "./types";
+
+// ---------------------------------------------------------------------------
+// Switch Quirks (single source of truth -> derives SwitchQuirkId & ALL_SWITCH_QUIRKS)
+// ---------------------------------------------------------------------------
+
+export const SWITCH_QUIRK_CATALOG = [
+  {
+    id: "mx-6u-offcenter",
+    title: "Off-center 6U spacebar stem",
+    description:
+      "Shifts the Cherry MX switch cutout +0.5U (+9.525 mm) right while keeping 6U stabilizers centered to the keycap.",
+    applicableSwitchTypes: ["Cherry MX"],
+    isApplicable({ switchType, widthU, heightU, autoOriented }) {
+      if (switchType !== "Cherry MX") return false;
+      const spanU = autoOriented ? heightU : widthU;
+      return spanU.gte(6) && spanU.lt("6.25");
+    },
+  },
+] as const satisfies readonly SwitchQuirkCatalogEntry[];
+
+export type SwitchQuirkId = (typeof SWITCH_QUIRK_CATALOG)[number]["id"];
+export const ALL_SWITCH_QUIRKS = SWITCH_QUIRK_CATALOG.map((q) => q.id) as readonly SwitchQuirkId[];
+
+// ---------------------------------------------------------------------------
+// Switch Cutout Generators & Catalog (single source of truth -> derives SwitchCutoutStyleId)
+// ---------------------------------------------------------------------------
 
 const mxStandardSwitchGenerator: CutoutGenerator = {
   generate(ctx) {
@@ -71,131 +95,191 @@ const alpsSkcmSwitchGenerator = createRectSwitchGenerator({
   heightMm: "12.8",
 });
 
-export const SWITCH_CUTOUT_STYLE_CATALOG: Record<SwitchCutoutStyleId, SwitchCutoutStyleDef> = {
+export const SWITCH_CUTOUT_STYLE_CATALOG = {
   "mx-14": {
-    id: "mx-14",
     label: "Standard (14.0 × 14.0 mm)",
     description: "Standard Cherry MX square plate cutout.",
     switchTypes: ["Cherry MX"],
     generator: mxStandardSwitchGenerator,
   },
   "choc-v1-13.8": {
-    id: "choc-v1-13.8",
     label: "Tight (13.8 × 13.8 mm)",
-    description: "Tighter Kailh Choc V1 plate cutout for snug snap-in fit (recommended).",
+    description: "Fits Kailh Choc V1 switches tightly for stability and reliability.",
     switchTypes: ["Kailh Choc V1 (CPG13500)"],
     generator: rect138SwitchGenerator,
   },
   "choc-v1-14": {
-    id: "choc-v1-14",
-    label: "Spec (14.0 × 14.0 mm)",
-    description: "Datasheet upper-bound Kailh Choc V1 cutout.",
+    label: "Loose (14.00 × 14.00 mm)",
+    description:
+      "Typical 14mm cutouts that can be used for hybrid MX/Choc plates. Can be loose on Choc V1 switches.",
     switchTypes: ["Kailh Choc V1 (CPG13500)"],
     generator: rect14SwitchGenerator,
   },
   "choc-v2-14": {
-    id: "choc-v2-14",
     label: "Standard (14.0 × 14.0 mm)",
-    description: "Standard Kailh Choc V2 plate cutout.",
+    description: "Standard Kailh Choc V2 square plate cutout.",
     switchTypes: ["Kailh Choc V2 (CPG135301)"],
     generator: rect14SwitchGenerator,
   },
   "glp2-14": {
-    id: "glp2-14",
     label: "Standard (14.0 × 14.0 mm)",
-    description: "Standard Gateron Low Profile 2.0 plate cutout.",
+    description: "Standard Gateron Low Profile 2.0 square plate cutout.",
     switchTypes: ["Gateron Low Profile 2.0"],
     generator: rect14SwitchGenerator,
   },
   "glp3-14": {
-    id: "glp3-14",
     label: "Standard (14.0 × 14.0 mm)",
-    description: "Standard Gateron Low Profile 3.0 plate cutout.",
+    description: "Standard Gateron Low Profile 3.0 square plate cutout.",
     switchTypes: ["Gateron Low Profile 3.0"],
     generator: rect14SwitchGenerator,
   },
   "alps-skcm": {
-    id: "alps-skcm",
     label: "Standard (15.5 × 12.8 mm)",
     description: "Standard Alps SKCM/L rectangular plate cutout.",
     switchTypes: ["Alps SKCM/L"],
     generator: alpsSkcmSwitchGenerator,
   },
+} as const satisfies Record<string, SwitchCutoutStyleCatalogEntry>;
+
+export type SwitchCutoutStyleId = keyof typeof SWITCH_CUTOUT_STYLE_CATALOG;
+export const ALL_SWITCH_CUTOUT_STYLES = Object.keys(
+  SWITCH_CUTOUT_STYLE_CATALOG,
+) as readonly SwitchCutoutStyleId[];
+
+export const DEFAULT_SWITCH_CUTOUT_STYLE: Record<SwitchType, SwitchCutoutStyleId> = {
+  "Cherry MX": "mx-14",
+  "Kailh Choc V1 (CPG13500)": "choc-v1-13.8",
+  "Kailh Choc V2 (CPG135301)": "choc-v2-14",
+  "Gateron Low Profile 2.0": "glp2-14",
+  "Gateron Low Profile 3.0": "glp3-14",
+  "Alps SKCM/L": "alps-skcm",
 };
 
-export const STABILIZER_CATALOG: Record<StabilizerTypeId, StabilizerDef> = {
-  none: {
-    id: "none",
-    label: "None",
-    description: "Do not generate stabilizer cutouts.",
-    switchTypes: [
-      "Cherry MX",
-      "Kailh Choc V1 (CPG13500)",
-      "Kailh Choc V2 (CPG135301)",
-      "Gateron Low Profile 2.0",
-      "Gateron Low Profile 3.0",
-      "Alps SKCM/L",
-    ],
-    generator: stabilizerNoneGenerator,
-  },
+// ---------------------------------------------------------------------------
+// Stabilizer Catalog (single source of truth -> derives StabilizerTypeId)
+// ---------------------------------------------------------------------------
+
+export const STABILIZER_CATALOG = {
   "mx-basic": {
-    id: "mx-basic",
     label: "Cherry MX Basic",
-    description: "Generous 7.0 × 15.0 mm rectangular PCB-mount stabilizer cutouts.",
+    description:
+      "Common 7.0 × 15.0 mm rectangular cutouts for PCB-mount stabilizers with reasonable clearance",
     switchTypes: ["Cherry MX"],
     generator: stabilizerMxBasicGenerator,
   },
   "mx-small": {
-    id: "mx-small",
     label: "Cherry MX Tight Fit",
-    description: "Compact 6.75 × 14.0 mm PCB-mount stabilizer cutouts.",
+    description:
+      "Narrower 6.75 × 14.0 mm rectangular cutouts that hold the stabilizer housing tightly from the sides like MX spec cutouts while having a bit more wire clearance",
     switchTypes: ["Cherry MX"],
     generator: stabilizerMxSmallGenerator,
   },
   "mx-spec": {
-    id: "mx-spec",
-    label: "Cherry MX Spec (Plate-Mount)",
-    description: "Cherry datasheet plate-mount stabilizer cutout with wire bar slot.",
+    label: "Cherry MX Spec",
+    description:
+      "Cutouts as per the datasheet with housing notches and horizontal wire channel; supports both plate-mount and PCB-mount stabilizers",
     switchTypes: ["Cherry MX"],
     generator: stabilizerMxSpecGenerator,
   },
+  costar: {
+    label: "Costar",
+    description: "Costar (and clone) plate-mounted stabilizers",
+    switchTypes: ["Cherry MX"],
+    generator: costarGenerator,
+  },
   "alps-aek": {
-    id: "alps-aek",
     label: "Alps AEK",
-    description: "Alps stabilizer cutouts with Apple Extended Keyboard spacing.",
+    description:
+      "2.67 × 5.21 mm cutouts; for Apple Extended Keyboard/M0118/etc. wire lengths (1.75U, 2U/2.25U/2.75U common, 4.75U, 6.5U)",
     switchTypes: ["Alps SKCM/L"],
     generator: stabilizerAlpsAekGenerator,
   },
   "alps-at101": {
-    id: "alps-at101",
-    label: "Alps AT101",
-    description: "Alps stabilizer cutouts with Dell AT101 spacing (adds 2.75U tier).",
+    label: "Alps AT101 / Universal",
+    description:
+      "2.67 × 5.21 mm cutouts; for Dell AT101 and most non-Apple wire lengths (1.75U, 2U/2.25U common, 2.75U, 6.25U, 6.5U+)",
     switchTypes: ["Alps SKCM/L"],
     generator: stabilizerAlpsAt101Generator,
   },
+  none: {
+    label: "None",
+    description:
+      "Omit stabilizer cutouts for this key or group (e.g. unstabilized 2U keys or switches without stabilizer specs)",
+    switchTypes: ALL_SWITCH_TYPES,
+    generator: stabilizerNoneGenerator,
+  },
+} as const satisfies Record<string, StabilizerCatalogEntry>;
+
+export type StabilizerTypeId = keyof typeof STABILIZER_CATALOG;
+export const ALL_STABILIZER_TYPES = Object.keys(
+  STABILIZER_CATALOG,
+) as readonly StabilizerTypeId[];
+
+export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
+  "Cherry MX": "mx-basic",
+  "Kailh Choc V1 (CPG13500)": "none",
+  "Kailh Choc V2 (CPG135301)": "none",
+  "Gateron Low Profile 2.0": "none",
+  "Gateron Low Profile 3.0": "none",
+  "Alps SKCM/L": "alps-aek",
 };
 
-export const SWITCH_QUIRK_CATALOG: readonly SwitchQuirkDef[] = [
-  {
-    id: "mx-6u-offcenter",
-    title: "Off-center 6U spacebar stem",
-    description:
-      "Shifts the Cherry MX switch cutout +0.5U (+9.525 mm) right while keeping 6U stabilizers centered to the keycap.",
-    applicableSwitchTypes: ["Cherry MX"],
-    isApplicable({ switchType, widthU, heightU, autoOriented }) {
-      if (switchType !== "Cherry MX") return false;
-      const spanU = autoOriented ? heightU : widthU;
-      return spanU.gte(6) && spanU.lt("6.25");
-    },
-  },
-];
+// ---------------------------------------------------------------------------
+// Derived per-switch compatibility tables & lookup helpers
+// ---------------------------------------------------------------------------
+
+function buildBySwitchMap<T>(
+  builder: (sw: SwitchType) => readonly T[],
+): Record<SwitchType, readonly T[]> {
+  const out = {} as Record<SwitchType, readonly T[]>;
+  for (const sw of ALL_SWITCH_TYPES) {
+    out[sw] = builder(sw);
+  }
+  return out;
+}
+
+export const SWITCH_CUTOUT_STYLES_BY_SWITCH: Record<
+  SwitchType,
+  readonly SwitchCutoutStyleId[]
+> = buildBySwitchMap((sw) =>
+  ALL_SWITCH_CUTOUT_STYLES.filter((id) =>
+    (SWITCH_CUTOUT_STYLE_CATALOG[id].switchTypes as readonly SwitchType[]).includes(sw),
+  ),
+);
+
+export const STABILIZER_TYPES_BY_SWITCH: Record<
+  SwitchType,
+  readonly StabilizerTypeId[]
+> = buildBySwitchMap((sw) => {
+  const matching = ALL_STABILIZER_TYPES.filter(
+    (id) =>
+      id !== "none" &&
+      (STABILIZER_CATALOG[id].switchTypes as readonly SwitchType[]).includes(sw),
+  );
+  // Keep "none" always selectable and positioned last
+  return [...matching, "none"];
+});
+
+export function isValidSwitchCutoutStyleForSwitch(
+  switchType: SwitchType,
+  style: SwitchCutoutStyleId,
+): boolean {
+  return SWITCH_CUTOUT_STYLES_BY_SWITCH[switchType].includes(style);
+}
+
+export function isValidStabilizerTypeForSwitch(
+  switchType: SwitchType,
+  stabType: StabilizerTypeId,
+): boolean {
+  return STABILIZER_TYPES_BY_SWITCH[switchType].includes(stabType);
+}
 
 export function getSwitchCutoutStyleDef(id: SwitchCutoutStyleId): SwitchCutoutStyleDef {
-  return SWITCH_CUTOUT_STYLE_CATALOG[id];
+  return { id, ...SWITCH_CUTOUT_STYLE_CATALOG[id] };
 }
 
 export function getStabilizerDef(id: StabilizerTypeId): StabilizerDef {
-  return STABILIZER_CATALOG[id];
+  return { id, ...STABILIZER_CATALOG[id] };
 }
 
 export function getSwitchQuirkDef(id: SwitchQuirkId): SwitchQuirkDef | undefined {
@@ -205,13 +289,11 @@ export function getSwitchQuirkDef(id: SwitchQuirkId): SwitchQuirkDef | undefined
 export function getSwitchCutoutStylesForSwitch(
   switchType: SwitchType,
 ): SwitchCutoutStyleDef[] {
-  return SWITCH_CUTOUT_STYLES_BY_SWITCH[switchType].map(
-    (id) => SWITCH_CUTOUT_STYLE_CATALOG[id],
-  );
+  return SWITCH_CUTOUT_STYLES_BY_SWITCH[switchType].map(getSwitchCutoutStyleDef);
 }
 
 export function getStabilizersForSwitch(switchType: SwitchType): StabilizerDef[] {
-  return STABILIZER_TYPES_BY_SWITCH[switchType].map((id) => STABILIZER_CATALOG[id]);
+  return STABILIZER_TYPES_BY_SWITCH[switchType].map(getStabilizerDef);
 }
 
 export function getDefaultSwitchCutoutStyle(switchType: SwitchType): SwitchCutoutStyleId {

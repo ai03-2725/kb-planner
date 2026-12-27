@@ -37,6 +37,8 @@ import {
   type SwitchType,
 } from "../../model/schema";
 import {
+  getDefaultStabilizerType,
+  getDefaultSwitchCutoutStyle,
   getStabilizersForSwitch,
   getSwitchCutoutStylesForSwitch,
   SWITCH_QUIRK_CATALOG,
@@ -47,6 +49,7 @@ import { ColorInput } from "../primitives/ColorInput";
 import { DecimalInput } from "../primitives/DecimalInput";
 import { FieldWrapper } from "../primitives/FieldWrapper";
 import { QuirksMultiSelect } from "../primitives/QuirksMultiSelect";
+import { RichSelect } from "../primitives/RichSelect";
 import { Select } from "../primitives/Select";
 import { UnicodeGlyphPicker } from "../primitives/UnicodeGlyphPicker";
 
@@ -1918,20 +1921,23 @@ export function DetailsPane() {
                       }, "Reset switch cutout style")
                     }
                   >
-                    <Select<SwitchCutoutStyleId>
+                    <RichSelect<SwitchCutoutStyleId>
                       class="w-48"
+                      preferredDirection="up"
                       value={switchCutoutStyleAgg().value}
                       mixed={switchCutoutStyleAgg().mixed}
                       inherited={switchCutoutStyleAgg().inherited}
-                      disabled={switchTypeAgg().mixed || availableSwitchCutoutStyles().length <= 1}
-                      disabledReason={
-                        switchTypeAgg().mixed
-                          ? "Select items sharing the same switch type"
-                          : "Only one cutout style is available for this switch type"
-                      }
+                      disabled={switchTypeAgg().mixed}
+                      disabledReason="Select items sharing the same switch type"
                       options={availableSwitchCutoutStyles().map((s) => ({
                         value: s.id,
                         label: s.label,
+                        description: s.description,
+                        badge:
+                          switchTypeAgg().value &&
+                          getDefaultSwitchCutoutStyle(switchTypeAgg().value!) === s.id
+                            ? "Default"
+                            : undefined,
                       }))}
                       onChange={(style) =>
                         mutateSelected((n) => {
@@ -1957,8 +1963,9 @@ export function DetailsPane() {
                       }, "Reset stabilizer type")
                     }
                   >
-                    <Select<StabilizerTypeId>
+                    <RichSelect<StabilizerTypeId>
                       class="w-52"
+                      preferredDirection="up"
                       value={stabilizerTypeAgg().value}
                       mixed={stabilizerTypeAgg().mixed}
                       inherited={stabilizerTypeAgg().inherited}
@@ -1971,6 +1978,12 @@ export function DetailsPane() {
                       options={availableStabilizers().map((s) => ({
                         value: s.id,
                         label: s.label,
+                        description: s.description,
+                        badge:
+                          switchTypeAgg().value &&
+                          getDefaultStabilizerType(switchTypeAgg().value!) === s.id
+                            ? "Default"
+                            : undefined,
                       }))}
                       onChange={(stab) =>
                         mutateSelected((n) => {
