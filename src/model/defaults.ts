@@ -10,7 +10,11 @@ import {
   type KeytopSettings,
   type LegendFontId,
   type NodeId,
+  type PlateGenPreferences,
   type SecondaryElement,
+  type StabilizerTypeId,
+  type SwitchCutoutStyleId,
+  type SwitchQuirkId,
   type SwitchType,
 } from "./schema";
 
@@ -67,6 +71,82 @@ export const DEFAULT_LEGEND_COLOR = "#1e2430";
 export const DEFAULT_LEGEND_FONT_SIZE: DecimalStr = "3.4";
 export const DEFAULT_LEGEND_FONT: LegendFontId = "google-sans-flex";
 export const DEFAULT_SWITCH_TYPE: SwitchType = "Cherry MX";
+export const DEFAULT_STABILIZER_ROTATION: DecimalStr = "0";
+
+export const SWITCH_CUTOUT_STYLES_BY_SWITCH: Record<
+  SwitchType,
+  readonly SwitchCutoutStyleId[]
+> = {
+  "Cherry MX": ["mx-14"],
+  "Kailh Choc V1 (CPG13500)": ["choc-v1-13.8", "choc-v1-14"],
+  "Kailh Choc V2 (CPG135301)": ["choc-v2-14"],
+  "Gateron Low Profile 2.0": ["glp2-14"],
+  "Gateron Low Profile 3.0": ["glp3-14"],
+  "Alps SKCM/L": ["alps-skcm"],
+};
+
+export const DEFAULT_SWITCH_CUTOUT_STYLE: Record<SwitchType, SwitchCutoutStyleId> = {
+  "Cherry MX": "mx-14",
+  "Kailh Choc V1 (CPG13500)": "choc-v1-13.8",
+  "Kailh Choc V2 (CPG135301)": "choc-v2-14",
+  "Gateron Low Profile 2.0": "glp2-14",
+  "Gateron Low Profile 3.0": "glp3-14",
+  "Alps SKCM/L": "alps-skcm",
+};
+
+export const STABILIZER_TYPES_BY_SWITCH: Record<
+  SwitchType,
+  readonly StabilizerTypeId[]
+> = {
+  "Cherry MX": ["mx-basic", "mx-small", "mx-spec", "none"],
+  "Kailh Choc V1 (CPG13500)": ["none"],
+  "Kailh Choc V2 (CPG135301)": ["none"],
+  "Gateron Low Profile 2.0": ["none"],
+  "Gateron Low Profile 3.0": ["none"],
+  "Alps SKCM/L": ["alps-aek", "alps-at101", "none"],
+};
+
+export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
+  "Cherry MX": "mx-basic",
+  "Kailh Choc V1 (CPG13500)": "none",
+  "Kailh Choc V2 (CPG135301)": "none",
+  "Gateron Low Profile 2.0": "none",
+  "Gateron Low Profile 3.0": "none",
+  "Alps SKCM/L": "alps-aek",
+};
+
+export function isValidSwitchCutoutStyleForSwitch(
+  switchType: SwitchType,
+  style: SwitchCutoutStyleId,
+): boolean {
+  return SWITCH_CUTOUT_STYLES_BY_SWITCH[switchType].includes(style);
+}
+
+export function isValidStabilizerTypeForSwitch(
+  switchType: SwitchType,
+  stabType: StabilizerTypeId,
+): boolean {
+  return STABILIZER_TYPES_BY_SWITCH[switchType].includes(stabType);
+}
+
+export function normalizeSwitchQuirks(
+  quirks?: readonly SwitchQuirkId[],
+): SwitchQuirkId[] | undefined {
+  if (!quirks || quirks.length === 0) return undefined;
+  return Array.from(new Set(quirks)).sort();
+}
+
+export const DEFAULT_PLATE_GEN_PREFERENCES: PlateGenPreferences = {
+  outlineMode: "bounding-box",
+  outlinePaddingMm: "0",
+  concaveFilletMm: "0.5",
+  convexFilletMm: "0.25",
+  kerfMm: "0",
+  combineCutouts: false,
+  useLocalGroupOrientation: true,
+  showKeyOverlay: true,
+  showStabDirection: true,
+};
 export const MIN_ZOOM_SENSITIVITY = 0.1;
 export const MAX_ZOOM_SENSITIVITY = 2.0;
 export const ZOOM_SENSITIVITY_STEP = 0.1;
@@ -91,6 +171,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
     keyEdges: true,
     keyCenters: true,
   },
+  plateGen: { ...DEFAULT_PLATE_GEN_PREFERENCES },
 };
 
 export interface PitchPreset {
@@ -233,6 +314,9 @@ export function createRootGroup(id: NodeId = "root"): GroupNode {
     keytop: { ...DEFAULT_KEYTOP_SETTINGS },
     ignoreForManufacturing: false,
     switchType: DEFAULT_SWITCH_TYPE,
+    switchCutoutStyle: DEFAULT_SWITCH_CUTOUT_STYLE[DEFAULT_SWITCH_TYPE],
+    stabilizerType: DEFAULT_STABILIZER_TYPE[DEFAULT_SWITCH_TYPE],
+    stabilizerRotation: DEFAULT_STABILIZER_ROTATION,
   };
 }
 
@@ -280,6 +364,9 @@ export function createGroupNode(
     keytop: overrides.keytop ? { ...overrides.keytop } : undefined,
     ignoreForManufacturing: overrides.ignoreForManufacturing ?? false,
     switchType: overrides.switchType,
+    switchCutoutStyle: overrides.switchCutoutStyle,
+    stabilizerType: overrides.stabilizerType,
+    stabilizerRotation: overrides.stabilizerRotation,
   };
 }
 
@@ -311,6 +398,13 @@ export function createKeyNode(
     homing: overrides.homing ?? "none",
     ignoreForManufacturing: overrides.ignoreForManufacturing ?? false,
     switchType: overrides.switchType,
+    switchCutoutStyle: overrides.switchCutoutStyle,
+    stabilizerType: overrides.stabilizerType,
+    stabilizerRotation: overrides.stabilizerRotation,
+    ...(overrides.disableAutoOrient ? { disableAutoOrient: true } : {}),
+    ...(normalizeSwitchQuirks(overrides.switchQuirks)
+      ? { switchQuirks: normalizeSwitchQuirks(overrides.switchQuirks) }
+      : {}),
   };
 }
 

@@ -24,6 +24,9 @@ import {
   createGroupNode,
   createKeyNode,
   createNodeId,
+  DEFAULT_SWITCH_TYPE,
+  isValidStabilizerTypeForSwitch,
+  isValidSwitchCutoutStyleForSwitch,
 } from "../model/defaults";
 import {
   collectDescendantKeyIds,
@@ -1180,7 +1183,42 @@ function propagateGroupModifiersToChild(
     child.switchType = group.switchType;
   }
 
-  // 10. Ignore for manufacturing (OR-inherited boolean from non-root groups)
+  // Determine effective switchType on child to avoid propagating incompatible cutout/stab styles
+  let effectiveChildSwitch = child.switchType ?? group.switchType;
+  if (effectiveChildSwitch === undefined) {
+    for (const anc of ancestorGroupsAbove) {
+      if (anc.switchType !== undefined) {
+        effectiveChildSwitch = anc.switchType;
+        break;
+      }
+    }
+  }
+  const resolvedSwitch = effectiveChildSwitch ?? DEFAULT_SWITCH_TYPE;
+
+  // 10. Switch cutout style (only if compatible with child's resolved switch type)
+  if (
+    group.switchCutoutStyle !== undefined &&
+    child.switchCutoutStyle === undefined &&
+    isValidSwitchCutoutStyleForSwitch(resolvedSwitch, group.switchCutoutStyle)
+  ) {
+    child.switchCutoutStyle = group.switchCutoutStyle;
+  }
+
+  // 11. Stabilizer type (only if compatible with child's resolved switch type)
+  if (
+    group.stabilizerType !== undefined &&
+    child.stabilizerType === undefined &&
+    isValidStabilizerTypeForSwitch(resolvedSwitch, group.stabilizerType)
+  ) {
+    child.stabilizerType = group.stabilizerType;
+  }
+
+  // 12. Stabilizer rotation
+  if (group.stabilizerRotation !== undefined && child.stabilizerRotation === undefined) {
+    child.stabilizerRotation = group.stabilizerRotation;
+  }
+
+  // 13. Ignore for manufacturing (OR-inherited boolean from non-root groups)
   if (group.ignoreForManufacturing) {
     child.ignoreForManufacturing = true;
   }
@@ -1430,6 +1468,14 @@ export function mirrorNodes(
 
   const next = cloneDocument(doc);
 
+  const reflectStabilizerAngle = (angleStr: DecimalStr): DecimalStr => {
+    const a = D(angleStr);
+    if (axis === "horizontal") {
+      return toDecimalStr(normalizeAngleDeg(a.neg()));
+    }
+    return toDecimalStr(normalizeAngleDeg(D(180).minus(a)));
+  };
+
   const mirrorKeyInGroup = (
     key: KeyNode,
     groupPx: PrecDecimalValue,
@@ -1437,6 +1483,9 @@ export function mirrorNodes(
     lineMm: PrecDecimalValue,
   ) => {
     key.rotation = toDecimalStr(normalizeAngleDeg(D(key.rotation).neg()));
+    if (key.stabilizerRotation !== undefined) {
+      key.stabilizerRotation = reflectStabilizerAngle(key.stabilizerRotation);
+    }
     if (axis === "horizontal") {
       const cxMm = D(key.x).plus(D(key.width).times(HALF)).times(groupPx);
       const newCxMm = TWO.times(lineMm).minus(cxMm);
@@ -1475,6 +1524,9 @@ export function mirrorNodes(
     const gpy = D(grpGeom.pitchY);
 
     grp.rotationAngle = toDecimalStr(normalizeAngleDeg(D(grp.rotationAngle).neg()));
+    if (grp.stabilizerRotation !== undefined) {
+      grp.stabilizerRotation = reflectStabilizerAngle(grp.stabilizerRotation);
+    }
 
     if (axis === "horizontal") {
       const rxMm = D(grp.rotationOriginX).times(gpx);

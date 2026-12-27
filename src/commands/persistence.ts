@@ -1,6 +1,14 @@
-import { DEFAULT_EDITOR_PREFERENCES } from "../model/defaults";
+import {
+  DEFAULT_EDITOR_PREFERENCES,
+  DEFAULT_PLATE_GEN_PREFERENCES,
+} from "../model/defaults";
 import { deserializeDocument, serializeDocument } from "../model/serialize";
-import type { EditorPreferences, KeyboardDocument } from "../model/schema";
+import {
+  ALL_PLATE_OUTLINE_MODES,
+  type EditorPreferences,
+  type KeyboardDocument,
+  type PlateOutlineMode,
+} from "../model/schema";
 import { clampZoomSensitivity } from "../state/zoom";
 
 const DOC_STORAGE_KEY = "ai03-kb-planner:autosave:v1";
@@ -87,6 +95,15 @@ export function loadEditorPreferences(): EditorPreferences {
       snap: {
         ...DEFAULT_EDITOR_PREFERENCES.snap,
         ...(parsed.snap ?? {}),
+      },
+      plateGen: {
+        ...DEFAULT_PLATE_GEN_PREFERENCES,
+        ...(parsed.plateGen ?? {}),
+        outlineMode:
+          parsed.plateGen?.outlineMode &&
+          (ALL_PLATE_OUTLINE_MODES as readonly string[]).includes(parsed.plateGen.outlineMode)
+            ? (parsed.plateGen.outlineMode as PlateOutlineMode)
+            : DEFAULT_PLATE_GEN_PREFERENCES.outlineMode,
       },
     };
   } catch {

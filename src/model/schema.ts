@@ -32,6 +32,45 @@ export const ALL_SWITCH_TYPES = [
 ] as const;
 export type SwitchType = (typeof ALL_SWITCH_TYPES)[number];
 
+export const ALL_SWITCH_CUTOUT_STYLES = [
+  "mx-14",
+  "choc-v1-13.8",
+  "choc-v1-14",
+  "choc-v2-14",
+  "glp2-14",
+  "glp3-14",
+  "alps-skcm",
+] as const;
+export type SwitchCutoutStyleId = (typeof ALL_SWITCH_CUTOUT_STYLES)[number];
+
+export const ALL_STABILIZER_TYPES = [
+  "none",
+  "mx-basic",
+  "mx-small",
+  "mx-spec",
+  "alps-aek",
+  "alps-at101",
+] as const;
+export type StabilizerTypeId = (typeof ALL_STABILIZER_TYPES)[number];
+
+export const ALL_SWITCH_QUIRKS = ["mx-6u-offcenter"] as const;
+export type SwitchQuirkId = (typeof ALL_SWITCH_QUIRKS)[number];
+
+export const ALL_PLATE_OUTLINE_MODES = ["bounding-box", "tight", "none"] as const;
+export type PlateOutlineMode = (typeof ALL_PLATE_OUTLINE_MODES)[number];
+
+export interface PlateGenPreferences {
+  outlineMode: PlateOutlineMode;
+  outlinePaddingMm: DecimalStr;
+  concaveFilletMm: DecimalStr;
+  convexFilletMm: DecimalStr;
+  kerfMm: DecimalStr;
+  combineCutouts: boolean;
+  useLocalGroupOrientation: boolean;
+  showKeyOverlay: boolean;
+  showStabDirection: boolean;
+}
+
 export const ALL_LEGEND_POSITIONS = [
   "top-left",
   "top-center",
@@ -132,6 +171,9 @@ export interface GroupNode {
   // Manufacturing
   ignoreForManufacturing: boolean;
   switchType?: SwitchType;
+  switchCutoutStyle?: SwitchCutoutStyleId;
+  stabilizerType?: StabilizerTypeId;
+  stabilizerRotation?: DecimalStr;
 }
 
 export interface KeyNode {
@@ -162,6 +204,11 @@ export interface KeyNode {
   // Manufacturing
   ignoreForManufacturing: boolean;
   switchType?: SwitchType;
+  switchCutoutStyle?: SwitchCutoutStyleId;
+  stabilizerType?: StabilizerTypeId;
+  stabilizerRotation?: DecimalStr;
+  disableAutoOrient?: boolean;
+  switchQuirks?: SwitchQuirkId[];
 }
 
 export type SceneNode = GroupNode | KeyNode;
@@ -189,4 +236,5 @@ export interface EditorPreferences {
   layersSidebarOpen: boolean;
   zoomSensitivity: number;
   snap: SnapSettings;
+  plateGen: PlateGenPreferences;
 }

@@ -1,5 +1,12 @@
 import JSON5 from "json5";
-import { D, ONE, toDecimalStr, ZERO, type PrecDecimalValue } from "../engine/decimal";
+import {
+  D,
+  normalizeAngleDeg,
+  ONE,
+  toDecimalStr,
+  ZERO,
+  type PrecDecimalValue,
+} from "../engine/decimal";
 import {
   createEmptyDocument,
   createGroupNode,
@@ -20,7 +27,11 @@ export type KleImportResult =
   | {
       ok: true;
       document: KeyboardDocument;
-      stats: { keyCount: number; rotatedGroupCount: number };
+      stats: {
+        keyCount: number;
+        rotatedGroupCount: number;
+        ignoredSwitchRotationCount: number;
+      };
     }
   | { ok: false; error: string };
 
@@ -126,6 +137,11 @@ interface KleRowProp {
   l?: boolean;
   d?: boolean;
   g?: boolean;
+  /** Legacy ai03 plate-generator custom flags */
+  _rs?: number;
+  _rc?: number;
+  _ss?: boolean;
+  _so?: boolean;
 }
 
 /**
@@ -175,12 +191,17 @@ export function importKleJson(rawText: string): KleImportResult {
   let nub = false;
   let stepped = false;
   let decal = false;
+  let stabAngle: PrecDecimalValue | null = null;
+  let indepSwitchAngle: PrecDecimalValue | null = null;
+  let shift6U = false;
+  let skipOrientationFix = false;
 
   const doc = createEmptyDocument(layoutName);
   const root = doc.nodes[doc.rootGroupId] as GroupNode;
   const clusterGroups = new Map<string, GroupNode>();
   let clusterCount = 0;
   let keyCount = 0;
+  let ignoredSwitchRotationCount = 0;
 
   for (let rowIdx = 0; rowIdx < rows.length; rowIdx += 1) {
     const row = rows[rowIdx];
@@ -290,6 +311,10 @@ export function importKleJson(rawText: string): KleImportResult {
         const keycapColor = normalizeHex(curColor);
         const normDefaultText = normalizeHex(defaultTextColor);
 
+        if (indepSwitchAngle !== null && !indepSwitchAngle.isZero()) {
+          ignoredSwitchRotationCount += 1;
+        }
+
         const keyNode = createKeyNode(targetGroup.id, {
           x: toDecimalStr(keyX),
           y: toDecimalStr(keyY),
@@ -317,6 +342,11 @@ export function importKleJson(rawText: string): KleImportResult {
           homing: nub ? "bar" : "none",
           ignoreCollisions: decal,
           ignoreForManufacturing: decal,
+          ...(stabAngle !== null && !stabAngle.isZero()
+            ? { stabilizerRotation: toDecimalStr(normalizeAngleDeg(stabAngle)) }
+            : {}),
+          ...(skipOrientationFix ? { disableAutoOrient: true } : {}),
+          ...(shift6U ? { switchQuirks: ["mx-6u-offcenter"] } : {}),
         });
 
         doc.nodes[keyNode.id] = keyNode;
@@ -334,6 +364,10 @@ export function importKleJson(rawText: string): KleImportResult {
         nub = false;
         stepped = false;
         decal = false;
+        stabAngle = null;
+        indepSwitchAngle = null;
+        shift6U = false;
+        skipOrientationFix = false;
       } else if (item && typeof item === "object" && !Array.isArray(item)) {
         const p = item as KleRowProp;
 
@@ -394,6 +428,10 @@ export function importKleJson(rawText: string): KleImportResult {
         if (typeof p.l === "boolean") stepped = p.l;
         if (typeof p.d === "boolean") decal = p.d;
         if (typeof p.g === "boolean") curGhost = p.g;
+        if (typeof p._rs === "number" && Number.isFinite(p._rs)) stabAngle = D(p._rs);
+        if (typeof p._rc === "number" && Number.isFinite(p._rc)) indepSwitchAngle = D(p._rc);
+        if (typeof p._ss === "boolean") shift6U = p._ss;
+        if (typeof p._so === "boolean") skipOrientationFix = p._so;
       }
     }
 
@@ -408,6 +446,7 @@ export function importKleJson(rawText: string): KleImportResult {
     stats: {
       keyCount,
       rotatedGroupCount: clusterGroups.size,
+      ignoredSwitchRotationCount,
     },
   };
 }

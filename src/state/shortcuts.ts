@@ -16,11 +16,24 @@ export function registerGlobalShortcuts(): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
     // Do not intercept shortcuts while a modal is open or user is typing in a field
     if (editorStore.pendingModal() !== null) return;
-    if (editorStore.activeGlobalTab() !== "editor") return;
     if (isEditableTarget(e.target)) return;
 
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
+
+    // Allow Undo/Redo on Plate Generator tab (for interactive preview popover edits)
+    if (editorStore.activeGlobalTab() === "plate-gen") {
+      if (mod && key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        editorStore.undo();
+      } else if (mod && ((key === "z" && e.shiftKey) || key === "y")) {
+        e.preventDefault();
+        editorStore.redo();
+      }
+      return;
+    }
+
+    if (editorStore.activeGlobalTab() !== "editor") return;
 
     // Move Mode active intercepts
     if (editorStore.moveMode() !== null) {

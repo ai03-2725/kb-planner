@@ -19,8 +19,10 @@ For full original design rationale and requirements, see [original-brainstorming
 - **Legends, Fonts & Symbols:** 12-position legends with CSS `break-word` wrapping and `\n` / `Enter` forced line breaks (no horizontal squishing), homing indicators (`none | bar | dot | scoop`), curated self-hosted fonts (`Google Sans Flex` pre-instanced static `ROND=100`, `Inter`, `Outfit`, `LINE Seed JP`, `Noto Sans` + `Noto Sans Symbols / Symbols 2 / Math`), and portaled Unicode keyboard glyph picker.
 - **Import, Export, Print, Presets & About:** Strict native JSON (`"tool": "ai03-kb-planner"`, `"schemaVersion": 1`), KLE JSON/JSON5 importer (fixing `rx`/`ry` cursor reset & auto-grouping rotated clusters) and lossy KLE exporter (`src/exporters/kle.ts` + `KleExportModal.tsx`, accessible from the Export JSON split-button dropdown with lossy-risk confirmation & persisted "accept by default" preference in Options, Choice 1 arbitrary root-pitch vs. Choice 2 `19.05 mm` rescaling, positive-coordinate shifting, `ignoreForManufacturing` decal vs. exclude toggle, rotated-cluster grouping with 6-decimal cursor-compensated precision, and both `.kle.json` download and KLE `"Raw data"` clipboard copy), **New Project** modal with blank layout + searchable lazy-loaded built-in presets (`Load preset grouped` / `Load preset ungrouped` via reusable bottom-up `flattenDocument`), always-on **Unsaved Changes** overwrite safeguard (64-bit FNV-1a dirty-state hash persisted alongside autosave) gating New Project and JSON/KLE imports, separate **Print** and **Image Export** workspace views (both accessible from the top navbar workspace switcher and the Export JSON split-button dropdown, each with a toggle to exclude keys/groups marked `Ignore for manufacturing outputs`), PNG/JPG/WebP/lazy-WASM AVIF raster export, exact vector SVG export (`opentype.js` path outlining default + `<text>` toggle), true-scale 1:1 multi-page tiled PDF (`pdf-lib`, A4/Letter/A3, `10 mm` overlap + registration crosshairs + `100.0 mm` calibration bar + wireframe/color toggle + warned direct browser print), and an **About** tab with third-party open-source licenses.
 
+- **Plate Generator (`src/plate/` + `PlateGenView.tsx`):** Dedicated workspace under the top navbar switcher generating CAD-ready 2D **DXF** (metric `$INSUNITS = 4`, Y-up flip synchronized with layout `(0, 0)` origin, semantic `OUTLINE`/`SWITCHES`/`STABILIZERS`/`CUTOUTS` layers, true `LINE`+`ARC` entities) and true-scale 1:1 mm **SVG** switch plates. Supports per-group selection (with optional local orientation for rotated subgroups), uncombined sharp un-kerfed reference outlines (`Bounding Rectangle`, `Tight Outline`, `None` + padding), lazy-loaded `clipper2-ts` cutout union & total-kerf compensation (`kerf / 2` per cutout edge), analytical general-angle **Concave** (`0.5 mm`) & **Convex** (`0.25 mm`) circular-arc fillets with symmetric edge-budget clamping, declarative `createRectSwitchGenerator` + ported MX/Alps stabilizers (`mx-basic`, `mx-small`, `mx-spec` single closed dumbbell, `alps-aek`, `alps-at101`, `none`), per-switch cutout styles (e.g., Choc V1 `13.8 mm` tight default + `14.0 mm` spec), per-key `disableAutoOrient` & searchable `Switch Quirks` (`mx-6u-offcenter`), legacy KLE flag import (`_rs`/`_so`/`_ss` + `_rc` notice), active-group default in `DetailsPane` when nothing is selected, interactive pan/zoom preview with diagnostics banner, and click-to-edit per-key manufacturing popovers.
+
 ### Planned Future Work (Post-v1)
-- **Manufacturing tabs:** Plate/PCB generation, switch orientations (`0°/90°/180°/270°`), stabilizers, custom/offset switch stems (e.g., 6U off-center spacebars), additional keytop presets, and optional adaptive legend sizing for single-char vs. multi-char legends.
+- **Manufacturing extensions:** 3D STEP AP214 plate extrusion export, KiCad pre-placed PCB output generation, migrating additional legacy switch/stabilizer cutout types, additional keytop presets, and optional adaptive legend sizing for single-char vs. multi-char legends.
 
 ---
 
@@ -28,10 +30,10 @@ For full original design rationale and requirements, see [original-brainstorming
 
 - **Environment:** Node.js `>=22.12` (local `v24.16.0`), `pnpm`.
 - **Core Stack:** **Solid.js 2.0** (`solid-js@^2.0.5`, `@solidjs/web@^2.0.5`, `@solidjs/vite-plugin@^3.0.1`), **Vite 8**, **TypeScript** (`strict: true`, `noUncheckedIndexedAccess: true`), **Tailwind CSS v4** (`@tailwindcss/vite`), **HTML5 Canvas 2D**, **Vitest 5**.
-- **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
+- **Key Libraries:** `decimal.js`, `json5`, `@phosphor-icons/core` (selective `?raw` SVG imports), `clipper2-ts` (lazy-imported), `pdf-lib` (lazy-imported), `opentype.js` (lazy-imported), `@jsquash/avif` (lazy-imported WASM, excluded from Vite `optimizeDeps`).
 - **Commands:**
   - `pnpm dev` — start Vite dev server
-  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**12 files, 77 tests**)
+  - `pnpm test` / `pnpm test:watch` — run Vitest suite (**13 files, 88 tests**)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
 
@@ -76,6 +78,16 @@ src/
 │   └── kle.ts                         # Exact Decimal + JSON5 KLE importer (fixes rx/ry bug, auto-subgroups)
 ├── exporters/
 │   └── kle.ts                         # Lossy KLE JSON & Raw Data exporter (cluster grouping, 6-dec cursor compensation)
+├── plate/                             # Framework-agnostic 2D plate generator, cutout catalog & CAD exporters
+│   ├── types.ts                       # CutoutGeneratorContext, PlateBuildOptions, PlateBuildResult, diagnostics
+│   ├── primitives.ts                  # Human-writable Y-down cutout builders & createRectSwitchGenerator factory
+│   ├── catalog.ts                     # Switch cutout styles (Choc V1 13.8mm default), stabilizers & Switch Quirks
+│   ├── cutouts/stabilizers.ts         # Ported MX Basic/Small/Spec (single closed polygon) & Alps AEK/AT101
+│   ├── boolean.ts                     # Lazy clipper2-ts boolean union (PolyTree), half-kerf offset & tight outline
+│   ├── fillet.ts                      # General-angle analytical concave/convex LINE+ARC filleting w/ edge clamping
+│   ├── builder.ts                     # Plan A plate builder, local subgroup orientation, overhang diagnostics
+│   ├── exportDxf.ts                   # Pure-TS metric Y-up AutoCAD R12 DXF writer (LINE + ARC + layers)
+│   └── exportSvg.ts                   # True-scale 1:1 mm SVG plate writer with semantic groups
 ├── fonts/
 │   ├── fontStacks.ts                  # Curated font catalog, CSS stacks, static TTF URLs
 │   ├── registry.ts                    # On-demand CSS font loader, opentype.js font & fallback cache
@@ -108,6 +120,7 @@ src/
     │   ├── Modal.tsx                  # Portaled dialog with Esc/backdrop close
     │   ├── PhIcon.tsx                 # Selective Phosphor Icons SVG wrapper (@phosphor-icons/core)
     │   ├── Popover.tsx                # Portaled fixed-position click popover (bottom or right side)
+    │   ├── QuirksMultiSelect.tsx      # Portaled searchable multi-select for per-key Switch Quirks
     │   ├── Select.tsx                 # Styled select with Mixed/Inherited states
     │   ├── Slider.tsx                 # CAD-styled range slider with active fill, default detent tick, and scale labels
     │   └── UnicodeGlyphPicker.tsx     # Portaled fixed-position symbol picker (escapes overflow-auto)
@@ -122,13 +135,14 @@ src/
         ├── EditorModals.tsx           # NewProject (blank + preset picker), UnsavedChanges safeguard, SpecialKey (live SVG), PitchConversion, DeleteGroup, EmptyGroup, ImportError, KleExport
         ├── KleExportModal.tsx         # Lossy KLE export modal (risk confirmation, Choice 1/2 scaling, shift/decal toggles, Raw Data copy & JSON download)
         ├── exportViewShared.ts        # Shared target group option builder, filename helper, and key count summary for Print & Image Export
+        ├── PlateGenView.tsx           # Plate Generator workspace: settings, interactive pan/zoom preview, click-to-edit key popover, DXF/SVG download
         ├── PrintView.tsx              # 1:1 PDF / Direct Print workspace + live tiled preview + Ignore-for-manufacturing exclusion toggle
         ├── ImageExportView.tsx        # Raster/SVG Image Export workspace + live preview + Ignore-for-manufacturing exclusion toggle
         └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
 
-tests/                                 # Vitest unit suites (77 tests)
+tests/                                 # Vitest unit suites (88 tests)
   collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts, kle.test.ts,
-  operations.test.ts, presets.test.ts, serialize.test.ts, shortcuts.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
+  operations.test.ts, plate.test.ts, presets.test.ts, serialize.test.ts, shortcuts.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
 
 docs/
   kbplan-json-format.md                # Public human- & agent-readable spec for .kbplan.json (schemaVersion 1); keep in sync with src/model/

@@ -23,6 +23,7 @@
     "@jsquash/avif": "^2.1.1",
     "@phosphor-icons/core": "^2.1.1",
     "@solidjs/web": "^2.0.5",
+    "clipper2-ts": "^3.0.1",
     "decimal.js": "^10.6.0",
     "json5": "^2.2.3",
     "opentype.js": "^2.0.2",

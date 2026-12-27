@@ -5,7 +5,7 @@ import { PhIcon } from "../primitives/PhIcon";
 export function AboutView() {
   const [licensesOpen, setLicensesOpen] = createSignal(false);
   const [expandedLicenseText, setExpandedLicenseText] = createSignal<
-    "MIT" | "Apache-2.0" | "OFL-1.1" | null
+    "MIT" | "Apache-2.0" | "OFL-1.1" | "BSL-1.0" | null
   >(null);
 
   return (
@@ -165,7 +165,7 @@ export function AboutView() {
               <div class="mt-4 border-t border-border pt-4">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-[11px] font-medium text-text-muted">View full license text:</span>
-                  {(["MIT", "Apache-2.0", "OFL-1.1"] as const).map((lic) => (
+                  {(["MIT", "Apache-2.0", "BSL-1.0", "OFL-1.1"] as const).map((lic) => (
                     <button
                       type="button"
                       onClick={() =>

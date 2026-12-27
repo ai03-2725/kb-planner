@@ -4,6 +4,7 @@ import { registerGlobalShortcuts } from "../../state/shortcuts";
 import { AboutView } from "../modals/AboutView";
 import { EditorModals } from "../modals/EditorModals";
 import { ImageExportView } from "../modals/ImageExportView";
+import { PlateGenView } from "../modals/PlateGenView";
 import { PrintView } from "../modals/PrintView";
 import { PhIcon, type PhIconName } from "../primitives/PhIcon";
 import { CanvasViewport } from "./CanvasViewport";
@@ -45,6 +46,12 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
     label: "Key Layout Editor",
     description: "Place keys and specify legends",
     icon: "wrench",
+  },
+  {
+    id: "plate-gen",
+    label: "Plate Generator",
+    description: "Generate CAD-ready DXF and SVG switch plates",
+    icon: "blueprint",
   },
   {
     id: "print",
@@ -262,6 +269,11 @@ export function AppShell() {
           </Show>
         </div>
         <DetailsPane />
+      </Show>
+
+      {/* Plate Generator Workspace */}
+      <Show when={editorStore.activeGlobalTab() === "plate-gen"}>
+        <PlateGenView />
       </Show>
 
       {/* 1:1 Print Workspace */}

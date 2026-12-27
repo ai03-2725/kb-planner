@@ -2,6 +2,7 @@ import arrowClockwiseSvg from "@phosphor-icons/core/assets/regular/arrow-clockwi
 import arrowCounterClockwiseSvg from "@phosphor-icons/core/assets/regular/arrow-counter-clockwise.svg?raw";
 import arrowsHorizontalSvg from "@phosphor-icons/core/assets/regular/arrows-horizontal.svg?raw";
 import arrowsOutCardinalSvg from "@phosphor-icons/core/assets/regular/arrows-out-cardinal.svg?raw";
+import blueprintSvg from "@phosphor-icons/core/assets/regular/blueprint.svg?raw";
 import boundingBoxSvg from "@phosphor-icons/core/assets/regular/bounding-box.svg?raw";
 import caretDownSvg from "@phosphor-icons/core/assets/regular/caret-down.svg?raw";
 import caretRightSvg from "@phosphor-icons/core/assets/regular/caret-right.svg?raw";
@@ -24,6 +25,7 @@ import moonSvg from "@phosphor-icons/core/assets/regular/moon.svg?raw";
 import plusSquareSvg from "@phosphor-icons/core/assets/regular/plus-square.svg?raw";
 import plusSvg from "@phosphor-icons/core/assets/regular/plus.svg?raw";
 import printerSvg from "@phosphor-icons/core/assets/regular/printer.svg?raw";
+import questionSvg from "@phosphor-icons/core/assets/regular/question.svg?raw";
 import rulerSvg from "@phosphor-icons/core/assets/regular/ruler.svg?raw";
 import stackSvg from "@phosphor-icons/core/assets/regular/stack.svg?raw";
 import subtractSquareSvg from "@phosphor-icons/core/assets/regular/subtract-square.svg?raw";
@@ -40,6 +42,7 @@ const PHOSPHOR_ICONS = {
   "arrow-counter-clockwise": arrowCounterClockwiseSvg,
   "arrows-horizontal": arrowsHorizontalSvg,
   "arrows-out-cardinal": arrowsOutCardinalSvg,
+  blueprint: blueprintSvg,
   "bounding-box": boundingBoxSvg,
   "caret-down": caretDownSvg,
   "caret-right": caretRightSvg,
@@ -62,6 +65,7 @@ const PHOSPHOR_ICONS = {
   plus: plusSvg,
   "plus-square": plusSquareSvg,
   printer: printerSvg,
+  question: questionSvg,
   ruler: rulerSvg,
   stack: stackSvg,
   "subtract-square": subtractSquareSvg,

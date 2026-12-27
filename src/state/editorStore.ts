@@ -67,13 +67,14 @@ import type {
   KeyboardDocument,
   KeyNode,
   NodeId,
+  PlateGenPreferences,
   SceneNode,
   SnapSettings,
 } from "../model/schema";
 import type { Point2D, Rect2D } from "../render/types";
 import { clampZoomSensitivity } from "./zoom";
 
-export type GlobalTab = "editor" | "print" | "image-export" | "about";
+export type GlobalTab = "editor" | "plate-gen" | "print" | "image-export" | "about";
 
 export interface CameraState {
   panX: number;
@@ -272,6 +273,17 @@ function createEditorStore() {
       const next: EditorPreferences = {
         ...prev,
         snap: { ...prev.snap, ...patch },
+      };
+      saveEditorPreferences(next);
+      return next;
+    });
+  };
+
+  const updatePlateGenPreferences = (patch: Partial<PlateGenPreferences>) => {
+    setPreferencesSignal((prev) => {
+      const next: EditorPreferences = {
+        ...prev,
+        plateGen: { ...prev.plateGen, ...patch },
       };
       saveEditorPreferences(next);
       return next;
@@ -915,7 +927,11 @@ function createEditorStore() {
       res.stats.rotatedGroupCount > 0
         ? ` (${res.stats.rotatedGroupCount} rotated subgroup${res.stats.rotatedGroupCount === 1 ? "" : "s"})`
         : "";
-    showToast(`Imported KLE layout: ${res.stats.keyCount} keys${groupNote}`);
+    const rcNote =
+      res.stats.ignoredSwitchRotationCount > 0
+        ? ` — skipped ${res.stats.ignoredSwitchRotationCount} _rc flag${res.stats.ignoredSwitchRotationCount === 1 ? "" : "s"} (rotate keys directly)`
+        : "";
+    showToast(`Imported KLE layout: ${res.stats.keyCount} keys${groupNote}${rcNote}`);
     return true;
   };
 
@@ -1145,6 +1161,7 @@ function createEditorStore() {
     setLastCursorWorldMm,
     updatePreferences,
     updateSnapSettings,
+    updatePlateGenPreferences,
     startMoveMode,
     updateMoveCursor,
     setMoveShiftFreeform,

@@ -1,10 +1,14 @@
 import { D, isValidDecimalStr, ONE, ZERO } from "../engine/decimal";
+import { normalizeSwitchQuirks } from "./defaults";
 import {
   ALL_HOMING_TYPES,
   ALL_KEYTOP_SHADINGS,
   ALL_LEGEND_FONTS,
   ALL_LEGEND_POSITIONS,
   ALL_SECONDARY_MODES,
+  ALL_STABILIZER_TYPES,
+  ALL_SWITCH_CUTOUT_STYLES,
+  ALL_SWITCH_QUIRKS,
   ALL_SWITCH_TYPES,
   CURRENT_SCHEMA_VERSION,
   TOOL_IDENTIFIER,
@@ -20,6 +24,7 @@ import {
   type NodeId,
   type SceneNode,
   type SecondaryElement,
+  type SwitchQuirkId,
 } from "./schema";
 
 export type DeserializeResult =
@@ -191,6 +196,18 @@ function validateGroupNode(raw: Record<string, unknown>, id: NodeId, isRoot: boo
   if (raw.switchType !== undefined && !isOneOf(raw.switchType, ALL_SWITCH_TYPES)) {
     return `Group ${id}.switchType is invalid`;
   }
+  if (
+    raw.switchCutoutStyle !== undefined &&
+    !isOneOf(raw.switchCutoutStyle, ALL_SWITCH_CUTOUT_STYLES)
+  ) {
+    return `Group ${id}.switchCutoutStyle is invalid`;
+  }
+  if (raw.stabilizerType !== undefined && !isOneOf(raw.stabilizerType, ALL_STABILIZER_TYPES)) {
+    return `Group ${id}.stabilizerType is invalid`;
+  }
+  if (raw.stabilizerRotation !== undefined && !isValidDecimalStr(raw.stabilizerRotation)) {
+    return `Group ${id}.stabilizerRotation must be a valid decimal string`;
+  }
   return null;
 }
 
@@ -259,6 +276,29 @@ function validateKeyNode(raw: Record<string, unknown>, id: NodeId): string | nul
   }
   if (raw.switchType !== undefined && !isOneOf(raw.switchType, ALL_SWITCH_TYPES)) {
     return `Key ${id}.switchType is invalid`;
+  }
+  if (
+    raw.switchCutoutStyle !== undefined &&
+    !isOneOf(raw.switchCutoutStyle, ALL_SWITCH_CUTOUT_STYLES)
+  ) {
+    return `Key ${id}.switchCutoutStyle is invalid`;
+  }
+  if (raw.stabilizerType !== undefined && !isOneOf(raw.stabilizerType, ALL_STABILIZER_TYPES)) {
+    return `Key ${id}.stabilizerType is invalid`;
+  }
+  if (raw.stabilizerRotation !== undefined && !isValidDecimalStr(raw.stabilizerRotation)) {
+    return `Key ${id}.stabilizerRotation must be a valid decimal string`;
+  }
+  if (raw.disableAutoOrient !== undefined && typeof raw.disableAutoOrient !== "boolean") {
+    return `Key ${id}.disableAutoOrient must be a boolean`;
+  }
+  if (raw.switchQuirks !== undefined) {
+    if (
+      !Array.isArray(raw.switchQuirks) ||
+      !raw.switchQuirks.every((q) => isOneOf(q, ALL_SWITCH_QUIRKS))
+    ) {
+      return `Key ${id}.switchQuirks must be an array of valid switch quirk IDs`;
+    }
   }
   return null;
 }
@@ -391,6 +431,9 @@ export function deserializeDocument(rawText: string): DeserializeResult {
         keytop: node.keytop ? ({ ...node.keytop } as Partial<KeytopSettings>) : undefined,
       } satisfies GroupNode;
     } else {
+      const normalizedQuirks = normalizeSwitchQuirks(
+        node.switchQuirks as readonly SwitchQuirkId[] | undefined,
+      );
       cleanNodes[id] = {
         ...node,
         secondary: node.secondary ? ({ ...node.secondary } as SecondaryElement) : undefined,
@@ -402,7 +445,14 @@ export function deserializeDocument(rawText: string): DeserializeResult {
           : undefined,
         legends: structuredClone(node.legends) as Partial<Record<LegendPosition, LegendSlot>>,
         keytop: node.keytop ? ({ ...node.keytop } as Partial<KeytopSettings>) : undefined,
+        ...(node.disableAutoOrient !== undefined
+          ? { disableAutoOrient: node.disableAutoOrient }
+          : {}),
+        ...(normalizedQuirks ? { switchQuirks: normalizedQuirks } : { switchQuirks: undefined }),
       } satisfies KeyNode;
+      if (!normalizedQuirks) {
+        delete (cleanNodes[id] as KeyNode).switchQuirks;
+      }
     }
   }
 

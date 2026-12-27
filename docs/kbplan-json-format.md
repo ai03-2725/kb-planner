@@ -98,6 +98,9 @@ All enum values are case-sensitive exact string literals:
 | `HomingType` | `"none"`, `"bar"`, `"dot"`, `"scoop"` | Tactile homing indicator rendered on the keytop. |
 | `LegendFontId` | `"google-sans-flex"`, `"inter"`, `"outfit"`, `"line-seed-jp"`, `"noto-sans"` | Curated self-hosted typeface ID (see table below). |
 | `SwitchType` | `"Cherry MX"`, `"Kailh Choc V1 (CPG13500)"`, `"Kailh Choc V2 (CPG135301)"`, `"Gateron Low Profile 2.0"`, `"Gateron Low Profile 3.0"`, `"Alps SKCM/L"` | Manufacturing switch footprint identifier. |
+| `SwitchCutoutStyleId` | `"mx-14"`, `"choc-v1-13.8"`, `"choc-v1-14"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"` | Plate switch cutout style identifier (compatibility-filtered by resolved `SwitchType`). |
+| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"alps-aek"`, `"alps-at101"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
+| `SwitchQuirkId` | `"mx-6u-offcenter"` | Per-key manufacturing quirk identifier passed to switch/stabilizer cutout generators. |
 | `LegendPosition` | `"top-left"`, `"top-center"`, `"top-right"`, `"center-left"`, `"center-center"`, `"center-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`, `"front-left"`, `"front-center"`, `"front-right"` | 12 legend slots (9 top-surface + 3 front-bevel). |
 
 #### Legend Font Metadata (`LegendFontId`)
@@ -173,6 +176,9 @@ A group establishes a local coordinate frame (with its own grid pitch, origin, a
 | `keytop` | `Partial<KeytopSettings>` | No | object | Inheritable raised-keytop inset, corner radius, and shading settings. |
 | `ignoreForManufacturing` | `boolean` | **Yes** | boolean | Excludes descendants from manufacturing outputs (plates/PCBs/BOM). **Ignored when set on root group**; non-overridable OR on subgroups. |
 | `switchType` | `SwitchType` | No | enum | Inheritable physical switch type. |
+| `switchCutoutStyle` | `SwitchCutoutStyleId` | No | enum | Inheritable plate switch cutout style (ignored during resolution if incompatible with resolved `switchType`). |
+| `stabilizerType` | `StabilizerTypeId` | No | enum | Inheritable plate stabilizer cutout type (ignored during resolution if incompatible with resolved `switchType`). |
+| `stabilizerRotation` | `DecimalStr` | No | finite, **degrees CW** | Inheritable stabilizer rotation relative to the key (default `"0"`; e.g., `"180"` flips wire north ↔ south). |
 
 ### 4.2 `KeyNode` (`type: "key"`)
 
@@ -201,6 +207,11 @@ A key defines a single switch position (at the center of its base element) and k
 | `homing` | `HomingType` | **Yes** | enum | Homing indicator (`"none"`, `"bar"`, `"dot"`, or `"scoop"`). |
 | `ignoreForManufacturing` | `boolean` | **Yes** | boolean | Marks non-switch decorative/informational elements (e.g., layout title plaques, blockers). Combined via OR with non-root ancestor groups. |
 | `switchType` | `SwitchType` | No | enum | Per-key override of physical switch type. |
+| `switchCutoutStyle` | `SwitchCutoutStyleId` | No | enum | Per-key override of plate switch cutout style. |
+| `stabilizerType` | `StabilizerTypeId` | No | enum | Per-key override of plate stabilizer cutout type. |
+| `stabilizerRotation` | `DecimalStr` | No | finite, **degrees CW** | Per-key override of stabilizer rotation relative to the key. |
+| `disableAutoOrient` | `boolean` | No | boolean | Per-key flag (default `false`). When `true`, disables automatic `+90°` CW manufacturing rotation on vertical keys (`height > width` in `U`). |
+| `switchQuirks` | `SwitchQuirkId[]` | No | array of enum | Per-key list of edge-case manufacturing quirks (deduplicated & sorted; e.g. `["mx-6u-offcenter"]`). |
 
 ### 4.3 Sub-Object Definitions
 
@@ -280,6 +291,9 @@ For the following properties, walk from the inspected node up to `rootGroup` and
 | `keycapColor` | Key → Groups | `"#e2e6ec"` |
 | `legendFont` | Key → Groups | `"google-sans-flex"` |
 | `switchType` | Key → Groups | `"Cherry MX"` |
+| `switchCutoutStyle` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-14"`, `"choc-v1-13.8"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`) |
+| `stabilizerType` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-basic"` for Cherry MX, `"alps-aek"` for Alps SKCM/L, `"none"` for low-profile switches) |
+| `stabilizerRotation` | Key → Groups | `"0"` |
 
 #### Linked-Field Post-Processing (Important!)
 
@@ -520,6 +534,33 @@ The schema below captures all structural, type, enum, and string-format constrai
         "Alps SKCM/L"
       ]
     },
+    "SwitchCutoutStyleId": {
+      "type": "string",
+      "enum": [
+        "mx-14",
+        "choc-v1-13.8",
+        "choc-v1-14",
+        "choc-v2-14",
+        "glp2-14",
+        "glp3-14",
+        "alps-skcm"
+      ]
+    },
+    "StabilizerTypeId": {
+      "type": "string",
+      "enum": [
+        "none",
+        "mx-basic",
+        "mx-small",
+        "mx-spec",
+        "alps-aek",
+        "alps-at101"
+      ]
+    },
+    "SwitchQuirkId": {
+      "type": "string",
+      "enum": ["mx-6u-offcenter"]
+    },
     "KeycapSizeSettingsPartial": {
       "type": "object",
       "additionalProperties": false,
@@ -663,7 +704,10 @@ The schema below captures all structural, type, enum, and string-format constrai
         "positionLegendStyles": { "$ref": "#/$defs/PositionLegendStyles" },
         "keytop": { "$ref": "#/$defs/KeytopSettingsPartial" },
         "ignoreForManufacturing": { "type": "boolean" },
-        "switchType": { "$ref": "#/$defs/SwitchType" }
+        "switchType": { "$ref": "#/$defs/SwitchType" },
+        "switchCutoutStyle": { "$ref": "#/$defs/SwitchCutoutStyleId" },
+        "stabilizerType": { "$ref": "#/$defs/StabilizerTypeId" },
+        "stabilizerRotation": { "$ref": "#/$defs/DecimalStr" }
       }
     },
     "KeyNode": {
@@ -706,7 +750,16 @@ The schema below captures all structural, type, enum, and string-format constrai
         "keytop": { "$ref": "#/$defs/KeytopSettingsPartial" },
         "homing": { "$ref": "#/$defs/HomingType" },
         "ignoreForManufacturing": { "type": "boolean" },
-        "switchType": { "$ref": "#/$defs/SwitchType" }
+        "switchType": { "$ref": "#/$defs/SwitchType" },
+        "switchCutoutStyle": { "$ref": "#/$defs/SwitchCutoutStyleId" },
+        "stabilizerType": { "$ref": "#/$defs/StabilizerTypeId" },
+        "stabilizerRotation": { "$ref": "#/$defs/DecimalStr" },
+        "disableAutoOrient": { "type": "boolean" },
+        "switchQuirks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SwitchQuirkId" },
+          "uniqueItems": true
+        }
       }
     }
   }

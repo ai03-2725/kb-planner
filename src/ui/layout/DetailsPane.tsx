@@ -1,11 +1,18 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { clampDecimal, D, normalizeAngleDeg, ONE, toDecimalStr, ZERO } from "../../engine/decimal";
 import { LEGEND_FONT_CATALOG } from "../../fonts/fontStacks";
-import { KEYCAP_INSET_PRESETS, KEYTOP_PRESETS } from "../../model/defaults";
+import {
+  isValidStabilizerTypeForSwitch,
+  isValidSwitchCutoutStyleForSwitch,
+  KEYCAP_INSET_PRESETS,
+  KEYTOP_PRESETS,
+  normalizeSwitchQuirks,
+} from "../../model/defaults";
 import {
   resolveGridGeometry,
   resolveKeyAttributes,
   resolveKeytopSettings,
+  resolveManufacturingAttributes,
 } from "../../model/resolve";
 import {
   ALL_HOMING_TYPES,
@@ -24,14 +31,22 @@ import {
   type LegendPosition,
   type SceneNode,
   type SecondaryMode,
+  type StabilizerTypeId,
+  type SwitchCutoutStyleId,
+  type SwitchQuirkId,
   type SwitchType,
 } from "../../model/schema";
+import {
+  getStabilizersForSwitch,
+  getSwitchCutoutStylesForSwitch,
+  SWITCH_QUIRK_CATALOG,
+} from "../../plate/catalog";
 import { editorStore } from "../../state/editorStore";
-import { Button } from "../primitives/Button";
 import { Checkbox } from "../primitives/Checkbox";
 import { ColorInput } from "../primitives/ColorInput";
 import { DecimalInput } from "../primitives/DecimalInput";
 import { FieldWrapper } from "../primitives/FieldWrapper";
+import { QuirksMultiSelect } from "../primitives/QuirksMultiSelect";
 import { Select } from "../primitives/Select";
 import { UnicodeGlyphPicker } from "../primitives/UnicodeGlyphPicker";
 
@@ -103,10 +118,16 @@ const LEGEND_LABELS: Record<LegendPosition, string> = {
 export function DetailsPane() {
   const [activeLegendSlot, setActiveLegendSlot] = createSignal<LegendPosition>("top-left");
 
+  const isFallbackToActiveGroup = () => editorStore.selectedIds().length === 0;
+
+  const inspectedIds = createMemo(() => {
+    const sel = editorStore.selectedIds();
+    return sel.length > 0 ? sel : [editorStore.activeGroupId()];
+  });
+
   const selectedNodes = createMemo(() => {
     const d = editorStore.doc();
-    return editorStore
-      .selectedIds()
+    return inspectedIds()
       .map((id) => d.nodes[id])
       .filter((n): n is SceneNode => n !== undefined);
   });
@@ -150,7 +171,7 @@ export function DetailsPane() {
     label: string,
     coalesceKey?: string,
   ) => {
-    const ids = editorStore.selectedIds();
+    const ids = inspectedIds();
     if (ids.length === 0) return;
     editorStore.mutateDocument(
       (draft) => {
@@ -289,22 +310,102 @@ export function DetailsPane() {
     const d = editorStore.doc();
     return aggregateInherited<SwitchType>(
       selectedNodes(),
-      (n) => {
-        if (n.type === "key") return resolveKeyAttributes(d, n.id).switchType;
-        let curr: SceneNode | undefined = n;
-        while (curr) {
-          if (curr.switchType !== undefined) {
-            return {
-              value: curr.switchType,
-              inheritedFrom: curr.id === n.id ? null : curr.id,
-            };
-          }
-          curr = curr.parentId ? d.nodes[curr.parentId] : undefined;
-        }
-        return { value: "Cherry MX", inheritedFrom: null };
-      },
+      (n) => resolveManufacturingAttributes(d, n.id).switchType,
       (n) => n.parentId !== null,
     );
+  });
+
+  const switchCutoutStyleAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<SwitchCutoutStyleId>(
+      selectedNodes(),
+      (n) => resolveManufacturingAttributes(d, n.id).switchCutoutStyle,
+      (n) => n.parentId !== null && n.switchCutoutStyle !== undefined,
+    );
+  });
+
+  const stabilizerTypeAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<StabilizerTypeId>(
+      selectedNodes(),
+      (n) => resolveManufacturingAttributes(d, n.id).stabilizerType,
+      (n) => n.parentId !== null && n.stabilizerType !== undefined,
+    );
+  });
+
+  const stabilizerRotationAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<DecimalStr>(
+      selectedNodes(),
+      (n) => resolveManufacturingAttributes(d, n.id).stabilizerRotation,
+      (n) => n.parentId !== null && n.stabilizerRotation !== undefined,
+    );
+  });
+
+  const disableAutoOrientAgg = createMemo(() =>
+    aggregatePlain(selectedKeys(), (n) => Boolean((n as KeyNode).disableAutoOrient)),
+  );
+
+  const switchQuirksState = createMemo(() => {
+    const keys = selectedKeys();
+    const d = editorStore.doc();
+    const applicableIds = new Set<SwitchQuirkId>();
+    const counts = new Map<SwitchQuirkId, number>();
+
+    for (const key of keys) {
+      const attrs = resolveKeyAttributes(d, key.id);
+      const widthU = D(key.width);
+      const heightU = D(key.height);
+      const autoOriented = !attrs.disableAutoOrient && heightU.gt(widthU);
+
+      for (const def of SWITCH_QUIRK_CATALOG) {
+        if (
+          def.isApplicable({
+            switchType: attrs.switchType.value,
+            widthU,
+            heightU,
+            autoOriented,
+            secondary: key.secondary,
+          })
+        ) {
+          applicableIds.add(def.id);
+        }
+      }
+
+      for (const q of attrs.switchQuirks) {
+        counts.set(q, (counts.get(q) ?? 0) + 1);
+      }
+    }
+
+    const selectedIds: SwitchQuirkId[] = [];
+    const indeterminateIds = new Set<SwitchQuirkId>();
+    for (const [q, count] of counts.entries()) {
+      if (count === keys.length) {
+        selectedIds.push(q);
+      } else {
+        indeterminateIds.add(q);
+      }
+    }
+    selectedIds.sort();
+
+    return {
+      selectedIds,
+      indeterminateIds,
+      mixed: indeterminateIds.size > 0,
+      applicableIds,
+    };
+  });
+
+  const availableSwitchCutoutStyles = createMemo(() => {
+    const st = switchTypeAgg();
+    if (st.mixed || !st.value) return [];
+    return getSwitchCutoutStylesForSwitch(st.value);
+  });
+
+  const availableStabilizers = createMemo(() => {
+    const st = switchTypeAgg();
+    if (st.mixed || !st.value) return [];
+    return getStabilizersForSwitch(st.value);
   });
 
   const ignoreMfgAgg = createMemo(() =>
@@ -440,6 +541,12 @@ export function DetailsPane() {
   };
 
   const selectionSummary = () => {
+    if (isFallbackToActiveGroup()) {
+      const grp = selectedGroups()[0];
+      if (!grp) return "No selection";
+      const scope = grp.parentId === null ? "Root" : "Active Group";
+      return `No selection — editing ${grp.name} (${scope})`;
+    }
     const kCount = selectedKeys().length;
     const gCount = selectedGroups().length;
     if (kCount === 0 && gCount === 0) return "No selection";
@@ -680,15 +787,8 @@ export function DetailsPane() {
         <Show
           when={selectedNodes().length > 0}
           fallback={
-            <div class="flex h-full items-center justify-center gap-3 text-xs text-text-muted">
+            <div class="flex h-full items-center justify-center text-xs text-text-muted">
               <span>Select a key or group to inspect and edit its properties.</span>
-              <Button
-                variant="toolbar"
-                size="xs"
-                onClick={() => editorStore.selectNodes([editorStore.activeGroupId()])}
-              >
-                Inspect Active Group
-              </Button>
             </div>
           }
         >
@@ -1766,31 +1866,233 @@ export function DetailsPane() {
           {/* MANUFACTURING TAB */}
           <Show when={activeTab() === "manufacturing"}>
             <div class="flex flex-wrap items-start gap-6">
-              <FieldWrapper
-                label="Switch Type"
-                inherited={switchTypeAgg().inherited}
-                canRevert={switchTypeAgg().canRevert}
-                onRevert={() =>
-                  mutateSelected((n) => {
-                    if (n.parentId !== null) delete n.switchType;
-                  }, "Reset switch type")
-                }
-              >
-                <Select<SwitchType>
-                  class="w-56"
-                  value={switchTypeAgg().value}
-                  mixed={switchTypeAgg().mixed}
-                  inherited={switchTypeAgg().inherited}
-                  options={ALL_SWITCH_TYPES.map((s) => ({ value: s, label: s }))}
-                  onChange={(switchType) =>
-                    mutateSelected((n) => {
-                      n.switchType = switchType;
-                    }, "Set switch type")
-                  }
-                />
-              </FieldWrapper>
+              {/* Switch & Cutout Group */}
+              <div class="flex flex-col gap-2">
+                <span class="text-[11px] font-semibold text-text">Switch &amp; Stabilizer</span>
+                <div class="flex flex-wrap items-start gap-3">
+                  <FieldWrapper
+                    label="Switch Type"
+                    inherited={switchTypeAgg().inherited}
+                    canRevert={switchTypeAgg().canRevert}
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.switchType;
+                      }, "Reset switch type")
+                    }
+                  >
+                    <Select<SwitchType>
+                      class="w-52"
+                      value={switchTypeAgg().value}
+                      mixed={switchTypeAgg().mixed}
+                      inherited={switchTypeAgg().inherited}
+                      options={ALL_SWITCH_TYPES.map((s) => ({ value: s, label: s }))}
+                      onChange={(switchType) =>
+                        mutateSelected((n) => {
+                          n.switchType = switchType;
+                          if (
+                            n.switchCutoutStyle !== undefined &&
+                            !isValidSwitchCutoutStyleForSwitch(switchType, n.switchCutoutStyle)
+                          ) {
+                            delete n.switchCutoutStyle;
+                          }
+                          if (
+                            n.stabilizerType !== undefined &&
+                            !isValidStabilizerTypeForSwitch(switchType, n.stabilizerType)
+                          ) {
+                            delete n.stabilizerType;
+                          }
+                        }, "Set switch type")
+                      }
+                    />
+                  </FieldWrapper>
 
-              <div class="flex flex-col gap-1.5 pt-4">
+                  <FieldWrapper
+                    label="Switch Cutout Style"
+                    inherited={switchCutoutStyleAgg().inherited}
+                    canRevert={switchCutoutStyleAgg().canRevert}
+                    disabled={switchTypeAgg().mixed}
+                    disabledReason="Select items sharing the same switch type to configure cutout style"
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.switchCutoutStyle;
+                      }, "Reset switch cutout style")
+                    }
+                  >
+                    <Select<SwitchCutoutStyleId>
+                      class="w-48"
+                      value={switchCutoutStyleAgg().value}
+                      mixed={switchCutoutStyleAgg().mixed}
+                      inherited={switchCutoutStyleAgg().inherited}
+                      disabled={switchTypeAgg().mixed || availableSwitchCutoutStyles().length <= 1}
+                      disabledReason={
+                        switchTypeAgg().mixed
+                          ? "Select items sharing the same switch type"
+                          : "Only one cutout style is available for this switch type"
+                      }
+                      options={availableSwitchCutoutStyles().map((s) => ({
+                        value: s.id,
+                        label: s.label,
+                      }))}
+                      onChange={(style) =>
+                        mutateSelected((n) => {
+                          n.switchCutoutStyle = style;
+                        }, "Set switch cutout style")
+                      }
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Stabilizer Type"
+                    inherited={stabilizerTypeAgg().inherited}
+                    canRevert={stabilizerTypeAgg().canRevert}
+                    disabled={switchTypeAgg().mixed || availableStabilizers().length <= 1}
+                    disabledReason={
+                      switchTypeAgg().mixed
+                        ? "Select items sharing the same switch type to configure stabilizers"
+                        : "No stabilizers available for this switch type"
+                    }
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.stabilizerType;
+                      }, "Reset stabilizer type")
+                    }
+                  >
+                    <Select<StabilizerTypeId>
+                      class="w-52"
+                      value={stabilizerTypeAgg().value}
+                      mixed={stabilizerTypeAgg().mixed}
+                      inherited={stabilizerTypeAgg().inherited}
+                      disabled={switchTypeAgg().mixed || availableStabilizers().length <= 1}
+                      disabledReason={
+                        switchTypeAgg().mixed
+                          ? "Select items sharing the same switch type"
+                          : "No stabilizers available for this switch type"
+                      }
+                      options={availableStabilizers().map((s) => ({
+                        value: s.id,
+                        label: s.label,
+                      }))}
+                      onChange={(stab) =>
+                        mutateSelected((n) => {
+                          n.stabilizerType = stab;
+                        }, "Set stabilizer type")
+                      }
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Stabilizer Rotation"
+                    helpTooltip="Rotates stabilizer cutouts clockwise relative to the key (e.g. 180° flips wire from south to north)."
+                    inherited={stabilizerRotationAgg().inherited}
+                    canRevert={stabilizerRotationAgg().canRevert}
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.stabilizerRotation;
+                      }, "Reset stabilizer rotation")
+                    }
+                  >
+                    <DecimalInput
+                      class="w-32"
+                      value={stabilizerRotationAgg().value}
+                      mixed={stabilizerRotationAgg().mixed}
+                      inherited={stabilizerRotationAgg().inherited}
+                      suffix="°"
+                      step="90"
+                      onStep={(delta) => {
+                        const d = editorStore.doc();
+                        mutateSelected(
+                          (n) => {
+                            const curr = resolveManufacturingAttributes(d, n.id)
+                              .stabilizerRotation.value;
+                            n.stabilizerRotation = stepAngle(curr, delta);
+                          },
+                          "Step stabilizer rotation",
+                          "step-stab-rotation",
+                        );
+                      }}
+                      onCommit={(val) =>
+                        mutateSelected((n) => {
+                          n.stabilizerRotation = toDecimalStr(normalizeAngleDeg(D(val)));
+                        }, "Set stabilizer rotation")
+                      }
+                    />
+                  </FieldWrapper>
+                </div>
+              </div>
+
+              {/* Per-Key Manufacturing Overrides */}
+              <div class="flex flex-col gap-2 border-l border-border pl-4">
+                <span class="text-[11px] font-semibold text-text">Per-Key Options</span>
+                <div class="flex flex-wrap items-start gap-4">
+                  <FieldWrapper
+                    label="Switch Quirks"
+                    helpTooltip="Per-key edge-case modifiers passed to switch and stabilizer cutout generators."
+                    disabled={!keysOnly()}
+                    disabledReason={
+                      isMixedType()
+                        ? MIXED_SELECTION_TOOLTIP
+                        : "Switch quirks apply to individual keys only"
+                    }
+                  >
+                    <QuirksMultiSelect
+                      class="w-56"
+                      options={SWITCH_QUIRK_CATALOG}
+                      applicableIds={switchQuirksState().applicableIds}
+                      selectedIds={switchQuirksState().selectedIds}
+                      indeterminateIds={switchQuirksState().indeterminateIds}
+                      mixed={switchQuirksState().mixed}
+                      disabled={!keysOnly()}
+                      disabledReason={
+                        isMixedType()
+                          ? MIXED_SELECTION_TOOLTIP
+                          : "Switch quirks apply to individual keys only"
+                      }
+                      onToggle={(quirkId) => {
+                        const allHave = switchQuirksState().selectedIds.includes(quirkId);
+                        mutateSelected((n) => {
+                          if (n.type !== "key") return;
+                          const curr = new Set(n.switchQuirks ?? []);
+                          if (allHave) {
+                            curr.delete(quirkId);
+                          } else {
+                            curr.add(quirkId);
+                          }
+                          const next = normalizeSwitchQuirks(Array.from(curr));
+                          if (next) n.switchQuirks = next;
+                          else delete n.switchQuirks;
+                        }, "Toggle switch quirk");
+                      }}
+                    />
+                  </FieldWrapper>
+
+                  <div class="flex flex-col gap-1.5 pt-4">
+                    <Checkbox
+                      label="Disable auto-orient for vertical keys"
+                      checked={Boolean(disableAutoOrientAgg().value)}
+                      indeterminate={disableAutoOrientAgg().mixed}
+                      disabled={!keysOnly()}
+                      disabledReason={
+                        isMixedType()
+                          ? MIXED_SELECTION_TOOLTIP
+                          : "Auto-orient override applies to individual keys only"
+                      }
+                      onChange={(checked) =>
+                        mutateSelected((n) => {
+                          if (n.type !== "key") return;
+                          if (checked) n.disableAutoOrient = true;
+                          else delete n.disableAutoOrient;
+                        }, "Toggle disable auto-orient")
+                      }
+                    />
+                    <span class="max-w-xs text-[10px] text-text-muted">
+                      By default, keys taller than wide rotate switch &amp; stabilizer cutouts by 90°.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Exclusion Flag */}
+              <div class="flex flex-col gap-1.5 border-l border-border pl-4 pt-5">
                 <Checkbox
                   label="Ignore for manufacturing outputs"
                   checked={Boolean(ignoreMfgAgg().value)}
@@ -1803,7 +2105,7 @@ export function DetailsPane() {
                     }, "Toggle ignore for manufacturing")
                   }
                 />
-                <span class="text-[11px] text-text-muted">
+                <span class="max-w-xs text-[11px] text-text-muted">
                   Treats selected keys/groups as nonexistent when generating production files.
                 </span>
               </div>

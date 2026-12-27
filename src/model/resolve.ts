@@ -6,7 +6,12 @@ import {
   DEFAULT_LEGEND_COLOR,
   DEFAULT_LEGEND_FONT,
   DEFAULT_LEGEND_FONT_SIZE,
+  DEFAULT_STABILIZER_ROTATION,
+  DEFAULT_STABILIZER_TYPE,
+  DEFAULT_SWITCH_CUTOUT_STYLE,
   DEFAULT_SWITCH_TYPE,
+  isValidStabilizerTypeForSwitch,
+  isValidSwitchCutoutStyleForSwitch,
 } from "./defaults";
 import {
   ALL_LEGEND_POSITIONS,
@@ -22,6 +27,9 @@ import {
   type LegendPosition,
   type NodeId,
   type SceneNode,
+  type StabilizerTypeId,
+  type SwitchCutoutStyleId,
+  type SwitchQuirkId,
   type SwitchType,
 } from "./schema";
 
@@ -69,6 +77,13 @@ export interface ResolvedLegendSlot {
   color: InheritedValue<string>;
 }
 
+export interface ResolvedManufacturingAttributes {
+  switchType: InheritedValue<SwitchType>;
+  switchCutoutStyle: InheritedValue<SwitchCutoutStyleId>;
+  stabilizerType: InheritedValue<StabilizerTypeId>;
+  stabilizerRotation: InheritedValue<DecimalStr>;
+}
+
 export interface ResolvedKeyAttributes {
   gridGeometry: ResolvedGridGeometry;
   keytop: ResolvedKeytopSettings;
@@ -82,6 +97,11 @@ export interface ResolvedKeyAttributes {
   effectiveIgnoreCollisions: boolean;
   effectiveIgnoreForManufacturing: boolean;
   switchType: InheritedValue<SwitchType>;
+  switchCutoutStyle: InheritedValue<SwitchCutoutStyleId>;
+  stabilizerType: InheritedValue<StabilizerTypeId>;
+  stabilizerRotation: InheritedValue<DecimalStr>;
+  disableAutoOrient: boolean;
+  switchQuirks: readonly SwitchQuirkId[];
 }
 
 /**
@@ -132,6 +152,74 @@ function resolveFromChain<T>(
     }
   }
   return { value: fallback, inheritedFrom: null };
+}
+
+function resolveFromChainFiltered<T>(
+  nodes: readonly SceneNode[],
+  selfId: NodeId,
+  getter: (node: SceneNode) => T | undefined,
+  predicate: (val: T) => boolean,
+  fallback: T,
+): InheritedValue<T> {
+  for (const node of nodes) {
+    const val = getter(node);
+    if (val !== undefined && predicate(val)) {
+      return {
+        value: val,
+        inheritedFrom: node.id === selfId ? null : node.id,
+      };
+    }
+  }
+  return { value: fallback, inheritedFrom: null };
+}
+
+/**
+ * Resolves inheritable manufacturing attributes for any node (key or group),
+ * guarding `switchCutoutStyle` and `stabilizerType` against incompatible
+ * ancestor values when `switchType` is overridden.
+ */
+export function resolveManufacturingAttributes(
+  doc: KeyboardDocument,
+  nodeId: NodeId,
+): ResolvedManufacturingAttributes {
+  const chain = getAncestorChain(doc, nodeId);
+  const switchType = resolveFromChain(
+    chain,
+    nodeId,
+    (n) => n.switchType,
+    DEFAULT_SWITCH_TYPE,
+  );
+  const resolvedSwitch = switchType.value;
+
+  const switchCutoutStyle = resolveFromChainFiltered(
+    chain,
+    nodeId,
+    (n) => n.switchCutoutStyle,
+    (val) => isValidSwitchCutoutStyleForSwitch(resolvedSwitch, val),
+    DEFAULT_SWITCH_CUTOUT_STYLE[resolvedSwitch],
+  );
+
+  const stabilizerType = resolveFromChainFiltered(
+    chain,
+    nodeId,
+    (n) => n.stabilizerType,
+    (val) => isValidStabilizerTypeForSwitch(resolvedSwitch, val),
+    DEFAULT_STABILIZER_TYPE[resolvedSwitch],
+  );
+
+  const stabilizerRotation = resolveFromChain(
+    chain,
+    nodeId,
+    (n) => n.stabilizerRotation,
+    DEFAULT_STABILIZER_ROTATION,
+  );
+
+  return {
+    switchType,
+    switchCutoutStyle,
+    stabilizerType,
+    stabilizerRotation,
+  };
 }
 
 export function resolveGridGeometry(
@@ -248,12 +336,8 @@ export function resolveKeyAttributes(
     (n) => n.defaultLegendStyle?.color,
     DEFAULT_LEGEND_COLOR,
   );
-  const switchType = resolveFromChain(
-    chain,
-    keyId,
-    (n) => n.switchType,
-    DEFAULT_SWITCH_TYPE,
-  );
+  const manufacturing = resolveManufacturingAttributes(doc, keyId);
+  const switchType = manufacturing.switchType;
 
   // Multiplicative opacity from root down to key (clamped to [0, 1])
   let effectiveOpacity = ONE;
@@ -318,6 +402,11 @@ export function resolveKeyAttributes(
     effectiveIgnoreCollisions,
     effectiveIgnoreForManufacturing,
     switchType,
+    switchCutoutStyle: manufacturing.switchCutoutStyle,
+    stabilizerType: manufacturing.stabilizerType,
+    stabilizerRotation: manufacturing.stabilizerRotation,
+    disableAutoOrient: Boolean(node.disableAutoOrient),
+    switchQuirks: node.switchQuirks ? [...node.switchQuirks] : [],
   };
 }
 
