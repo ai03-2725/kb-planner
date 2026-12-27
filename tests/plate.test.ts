@@ -796,6 +796,31 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
     });
     expect(plate.cutouts).toHaveLength(3); // 1 switch + 2 non-overlapping stepped stabs
     expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+    // Choc V1 stabilizer wire sits on the north (-Y) side -> 180° at 0° rotation
+    expect(plate.keyOverlays[0]!.stabilizerWireAngleDeg).toBe(180);
+
+    // Hi-Tek 725 also defaults to north (-Y -> 180°), and 180° stabilizerRotation flips it south (0°)
+    let hiTekDoc = createEmptyDocument("Hi-Tek Wire Side");
+    (hiTekDoc.nodes[hiTekDoc.rootGroupId] as GroupNode).switchType = "NMB Hi-Tek 725";
+    hiTekDoc = addKeyToGroup(hiTekDoc, hiTekDoc.rootGroupId, { width: "2", height: "1" }).doc;
+    hiTekDoc = addKeyToGroup(hiTekDoc, hiTekDoc.rootGroupId, {
+      x: "2",
+      width: "2",
+      height: "1",
+      stabilizerRotation: "180",
+    }).doc;
+    const hiTekPlate = await buildPlateGeometry(hiTekDoc, null, {
+      targetGroupId: hiTekDoc.rootGroupId,
+      outlineMode: "bounding-box",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0.5,
+      convexFilletMm: 0.25,
+      kerfMm: 0,
+      combineCutouts: false,
+      useLocalGroupOrientation: true,
+    });
+    expect(hiTekPlate.keyOverlays[0]!.stabilizerWireAngleDeg).toBe(180);
+    expect(hiTekPlate.keyOverlays[1]!.stabilizerWireAngleDeg).toBe(0);
   });
 
   it("generates Kailh Choc V2 PCB-Mounted stabilizer (2U only) and merges cleanly with 14×14 switch cutout", async () => {

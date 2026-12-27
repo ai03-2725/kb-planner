@@ -246,6 +246,7 @@ export const STABILIZER_CATALOG = {
     description:
       "Stepped side cutouts for Kailh Choc V1 stabilizers (24 mm center-to-center for 2U+, 76 mm for 6.25U+)",
     switchTypes: ["Kailh Choc V1 (CPG13500)"],
+    wireSide: "north",
     generator: stabilizerChocV1Generator,
   },
   "choc-v2-pcb": { 
@@ -295,6 +296,7 @@ export const STABILIZER_CATALOG = {
     description:
       "4th/5th gen BAE/ISO (switch vertically centered within its 2U height with notch rotated to the left)",
     switchTypes: ["NMB Hi-Tek 725"],
+    wireSide: "north",
     generator: stabilizerHiTek725Generator,
   },
   none: {

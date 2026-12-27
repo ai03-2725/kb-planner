@@ -38,7 +38,15 @@ import type {
   PlateDiagnostic,
   PlateKeyOverlayInfo,
   Poly2D,
+  StabilizerWireSide,
 } from "./types";
+
+const WIRE_SIDE_ANGLE_DEG: Record<StabilizerWireSide, number> = {
+  south: 0,
+  west: 90,
+  north: 180,
+  east: 270,
+};
 
 function toFloatMatrix(t: RigidTransform2D): {
   cos: number;
@@ -260,8 +268,11 @@ export async function buildPlateGeometry(
       };
     }
 
+    const wireSideOffsetDeg = WIRE_SIDE_ANGLE_DEG[stabDef.wireSide ?? "south"];
     const wireAngleDeg = normalizeAngleDeg(
-      stabTotalRotDeg.plus(autoOriented && !isCustomBae ? D(90) : D(0)),
+      stabTotalRotDeg
+        .plus(autoOriented && !isCustomBae ? D(90) : D(0))
+        .plus(wireSideOffsetDeg),
     ).toNumber();
 
     keyOverlays.push({

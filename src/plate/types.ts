@@ -53,10 +53,14 @@ export interface SwitchCutoutStyleDef extends SwitchCutoutStyleCatalogEntry {
   id: SwitchCutoutStyleId;
 }
 
+export type StabilizerWireSide = "south" | "north" | "east" | "west";
+
 export interface StabilizerCatalogEntry {
   label: string;
   description: string;
   switchTypes: readonly SwitchType[];
+  /** Side of the switch where the stabilizer wire sits at 0° rotation (defaults to `"south"` / +Y). */
+  wireSide?: StabilizerWireSide;
   generator: CutoutGenerator;
 }
 
