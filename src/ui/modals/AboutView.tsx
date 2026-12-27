@@ -130,9 +130,9 @@ export function AboutView() {
                   <a class="text-accent hover:underline" href="https://github.com/jridgewell">jridgewell</a>,{" "}
                   <a class="text-accent hover:underline" href="https://github.com/silvinor">silvinor</a>,{" "}
                 </li>
-                <li><a class="text-accent hover:underline" href="https://github.com/keebio/Keebio-Parts.pretty">Keebio's KiCad Library</a> for Choc V1 plate cutout dimensions</li>
-                {/* Temporarily disabled while Choc V2 PCB-mounted stabilizers are disabled in catalog.ts */}
-                {/* <li><a class="text-accent hover:underline" href="https://github.com/Salicylic-acid3/KiCAD_FootPrint">Salicylic_acid3's KiCad Footprint Library</a> for Choc V2 PCB-mounted stabilizer dimensions</li> */}
+                <li><a class="text-accent hover:underline" href="https://github.com/keebio/Keebio-Parts.pretty">Keebio's KiCad Library</a> for Choc V1 stabilizer dimensions</li>
+                <li><a class="text-accent hover:underline" href="https://github.com/Salicylic-acid3/KiCAD_FootPrint">Salicylic_acid3's KiCad Library</a> for Choc V2 stabilizer dimensions</li>
+                <li><a class="text-accent hover:underline" href="https://github.com/keebio/kb-plategen">Keebio Plate Generator</a> for Choc V2 stabilizer dimensions</li>
                 <li><a class="text-accent hover:underline" href="https://green-keys.info/en/japan-layout-alliance/">JLA</a> for 4.25/4.5U spacebar spec</li>
                 <li>TheInverseKey (<a class="text-accent hover:underline" href="https://vintkeys.ca/">Vintkeys</a>, <a class="text-accent hover:underline" href="https://wiki.vintkeys.ca">Wiki</a>), <a class="text-accent hover:underline" href="https://github.com/engicoder">Engicoder</a>, <a class="text-accent hover:underline" href="https://www.youtube.com/@mcmaxmcmc">mcmaxmcmc</a>, and many others for Hi-Tek 725 information (partially derived from the <a class="text-accent hover:underline" href="https://github.com/ai03-2725/Celestine">Celestine</a> project)</li>
                 

@@ -901,4 +901,131 @@ describe("Plate builder pipeline, kerf, combine & DXF/SVG exporters", () => {
       expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
     }
   });
+
+  it("generates Kailh Choc V2 Plate Mount - Variant A stabilizers for 2U and 6.25U", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D("19.05"),
+      pitchYMm: D("19.05"),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    const varAGen = getStabilizerDef("choc-v2-plate-a").generator;
+
+    // 1U produces no stabilizer cutout
+    expect(
+      varAGen.generate({ ...baseCtx, widthU: D(1), effectiveWidthU: D(1) }),
+    ).toHaveLength(0);
+
+    // 2U: 16-vertex closed polygon at ±11.9025 mm (x ∈ [-14.93375, +14.93375], y ∈ [-4.15, +9.90])
+    const stabs2u = varAGen.generate(baseCtx);
+    expect(stabs2u).toHaveLength(1);
+    expect(stabs2u[0]).toHaveLength(16);
+    const b2 = polyBounds(stabs2u[0]!);
+    expect(b2.minX).toBeCloseTo(-14.93375, 5);
+    expect(b2.maxX).toBeCloseTo(14.93375, 5);
+    expect(b2.minY).toBeCloseTo(-4.15, 5);
+    expect(b2.maxY).toBeCloseTo(9.9, 5);
+
+    // 6.25U: same profile at ±50.0 mm (100 mm center-to-center -> x ∈ [-53.03125, +53.03125])
+    const stabs625 = varAGen.generate({
+      ...baseCtx,
+      widthU: D("6.25"),
+      effectiveWidthU: D("6.25"),
+    });
+    expect(stabs625).toHaveLength(1);
+    expect(stabs625[0]).toHaveLength(16);
+    const b625 = polyBounds(stabs625[0]!);
+    expect(b625.minX).toBeCloseTo(-53.03125, 5);
+    expect(b625.maxX).toBeCloseTo(53.03125, 5);
+    expect(b625.minY).toBeCloseTo(-4.15, 5);
+    expect(b625.maxY).toBeCloseTo(9.9, 5);
+
+    // Full plate build defaults to choc-v2-plate-a and merges cleanly with 14×14 mm switch cutout
+    let doc = createEmptyDocument("Choc V2 Var A 2U");
+    (doc.nodes[doc.rootGroupId] as GroupNode).switchType = "Kailh Choc V2 (CPG135301)";
+    doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
+    const plate = await buildPlateGeometry(doc, null, {
+      targetGroupId: doc.rootGroupId,
+      outlineMode: "bounding-box",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0.5,
+      convexFilletMm: 0.25,
+      kerfMm: 0,
+      combineCutouts: true,
+      useLocalGroupOrientation: true,
+    });
+    expect(plate.cutouts).toHaveLength(1);
+    const merged = plate.cutouts[0]!;
+    expect(merged.aabb.maxX - merged.aabb.minX).toBeCloseTo(29.8675, 4);
+    expect(merged.aabb.maxY - merged.aabb.minY).toBeCloseTo(16.9, 4); // -7.0 to +9.90
+    expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+  });
+
+  it("generates Kailh Choc V2 Plate Mount - Variant B stabilizers for 2U and 6.25U", async () => {
+    const baseCtx = {
+      widthU: D(2),
+      heightU: D(1),
+      effectiveWidthU: D(2),
+      effectiveHeightU: D(1),
+      autoOriented: false,
+      pitchXMm: D("19.05"),
+      pitchYMm: D("19.05"),
+      quirks: new Set<"mx-6u-offcenter">(),
+    };
+
+    const varBGen = getStabilizerDef("choc-v2-plate-b").generator;
+
+    // 1U produces no stabilizer cutout
+    expect(
+      varBGen.generate({ ...baseCtx, widthU: D(1), effectiveWidthU: D(1) }),
+    ).toHaveLength(0);
+
+    // 2U: 20-vertex closed stepped polygon at ±12.0 mm (x ∈ [-14.975, +14.975], y ∈ [-3.6309, +9.8809])
+    const stabs2u = varBGen.generate(baseCtx);
+    expect(stabs2u).toHaveLength(1);
+    expect(stabs2u[0]).toHaveLength(20);
+    const b2 = polyBounds(stabs2u[0]!);
+    expect(b2.minX).toBeCloseTo(-14.975, 5);
+    expect(b2.maxX).toBeCloseTo(14.975, 5);
+    expect(b2.minY).toBeCloseTo(-3.6309, 5);
+    expect(b2.maxY).toBeCloseTo(9.8809, 5);
+
+    // 6.25U: same profile at ±50.0 mm (100 mm center-to-center -> x ∈ [-52.975, +52.975])
+    const stabs625 = varBGen.generate({
+      ...baseCtx,
+      widthU: D("6.25"),
+      effectiveWidthU: D("6.25"),
+    });
+    expect(stabs625).toHaveLength(1);
+    expect(stabs625[0]).toHaveLength(20);
+    const b625 = polyBounds(stabs625[0]!);
+    expect(b625.minX).toBeCloseTo(-52.975, 5);
+    expect(b625.maxX).toBeCloseTo(52.975, 5);
+    expect(b625.minY).toBeCloseTo(-3.6309, 5);
+    expect(b625.maxY).toBeCloseTo(9.8809, 5);
+
+    // Full plate build keeps switch & Variant B stabilizer as 2 separate non-overlapping cutouts
+    let doc = createEmptyDocument("Choc V2 Var B 2U");
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    root.switchType = "Kailh Choc V2 (CPG135301)";
+    root.stabilizerType = "choc-v2-plate-b";
+    doc = addKeyToGroup(doc, doc.rootGroupId, { width: "2", height: "1" }).doc;
+    const plate = await buildPlateGeometry(doc, null, {
+      targetGroupId: doc.rootGroupId,
+      outlineMode: "bounding-box",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0.4,
+      convexFilletMm: 0.2,
+      kerfMm: 0,
+      combineCutouts: true,
+      useLocalGroupOrientation: true,
+    });
+    expect(plate.cutouts).toHaveLength(2); // 14×14 switch + non-overlapping Variant B stabilizer
+    expect(plate.diagnostics.find((d) => d.code === "clamped-fillets")).toBeUndefined();
+  });
 });

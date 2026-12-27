@@ -13,6 +13,8 @@ import {
   stabilizerAlpsAt101Generator,
   stabilizerChocV1Generator,
   stabilizerChocV2PcbMountGenerator,
+  stabilizerChocV2PlateVariantAGenerator,
+  stabilizerChocV2PlateVariantBGenerator,
   stabilizerGateronLpGenerator,
   stabilizerHiTek725Generator,
   stabilizerMxBasicGenerator,
@@ -182,10 +184,10 @@ export const SWITCH_CUTOUT_STYLE_CATALOG = {
     switchTypes: ["Omron B3G/-S"],
     generator: omronB3GsSwitchGenerator,
   },
-  "hitek-725-4th": {
-    label: "Hi-Tek 725 (4th/5th Generation)",
+  "hitek-725": {
+    label: "Hi-Tek 725",
     description:
-      "Standard Hi-Tek 725 cutout (15.62 × 15.62 mm notched). 4th/5th gen BAE/ISO (switch vertically centered within its 2U height with notch rotated to the left).",
+      "Standard Hi-Tek 725 cutout (15.62 × 15.62 mm notched).",
     switchTypes: ["NMB Hi-Tek 725"],
     generator: hiTek725SwitchGenerator,
   },
@@ -204,7 +206,7 @@ export const DEFAULT_SWITCH_CUTOUT_STYLE: Record<SwitchType, SwitchCutoutStyleId
   "Gateron Low Profile 3.0": "glp3-14",
   "Alps SKCM/L": "alps-skcm",
   "Omron B3G/-S": "omron-b3gs",
-  "NMB Hi-Tek 725": "hitek-725-4th",
+  "NMB Hi-Tek 725": "hitek-725",
 };
 
 // ---------------------------------------------------------------------------
@@ -246,18 +248,32 @@ export const STABILIZER_CATALOG = {
     switchTypes: ["Kailh Choc V1 (CPG13500)"],
     generator: stabilizerChocV1Generator,
   },
-  // "choc-v2-pcb": { // Temporarily disabled due to conflicting info regarding choc V2 stabilizer standards
-  //   label: "PCB-Mounted Screw-in",
-  //   description:
-  //     "PCB-mounted screw-in type Choc V2 stabilizer cutout (2U only)",
-  //   switchTypes: ["Kailh Choc V2 (CPG135301)"],
-  //   generator: stabilizerChocV2PcbMountGenerator,
-  // },
+  "choc-v2-pcb": { 
+    label: "Choc V2 PCB Screw-in",
+    description:
+      "Kailh OEM Choc V2 PCB-mounted screw-in type stabilizer cutout (2U only)",
+    switchTypes: ["Kailh Choc V2 (CPG135301)"],
+    generator: stabilizerChocV2PcbMountGenerator,
+  },
+  "choc-v2-plate-a": {
+    label: "Choc V2 Plate Mount - Variant A",
+    description:
+      "Kailh OEM plate-mount stabilizer Variant A - the type sold by Keeb-On/Moimate.",
+    switchTypes: ["Kailh Choc V2 (CPG135301)"],
+    generator: stabilizerChocV2PlateVariantAGenerator,
+  },
+  "choc-v2-plate-b": {
+    label: "Choc V2 Plate Mount - Variant B",
+    description:
+      "Kailh OEM plate-mount stabilizer Variant B - the type sold by Keebio; the type used in the UHK80 and Lofree Flow series.",
+    switchTypes: ["Kailh Choc V2 (CPG135301)"],
+    generator: stabilizerChocV2PlateVariantBGenerator,
+  },
   "gateron-lp": {
     label: "Gateron Low Profile",
     description:
-      "Gateron Low Profile plate-mount stabilizer cutout. Might work with Kailh Choc V2 (untested).",
-    switchTypes: ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0", "Kailh Choc V2 (CPG135301)"],
+      "Gateron Low Profile plate-mount stabilizer cutout.",
+    switchTypes: ["Gateron Low Profile 2.0", "Gateron Low Profile 3.0"],
     generator: stabilizerGateronLpGenerator,
   },
   "alps-aek": {
@@ -274,10 +290,10 @@ export const STABILIZER_CATALOG = {
     switchTypes: ["Alps SKCM/L", "Omron B3G/-S"],
     generator: stabilizerAlpsAt101Generator,
   },
-  "hitek-725": {
-    label: "NMB Hi-Tek 725",
+  "hitek-725-4th": {
+    label: "4th/5th Generation",
     description:
-      "Side cutouts with circular protrusions for 2~2.75U; end cutouts + inner slots for spacebars",
+      "4th/5th gen BAE/ISO (switch vertically centered within its 2U height with notch rotated to the left)",
     switchTypes: ["NMB Hi-Tek 725"],
     generator: stabilizerHiTek725Generator,
   },
@@ -298,12 +314,12 @@ export const ALL_STABILIZER_TYPES = Object.keys(
 export const DEFAULT_STABILIZER_TYPE: Record<SwitchType, StabilizerTypeId> = {
   "Cherry MX": "mx-basic",
   "Kailh Choc V1 (CPG13500)": "choc-v1",
-  "Kailh Choc V2 (CPG135301)": "none",
+  "Kailh Choc V2 (CPG135301)": "choc-v2-plate-b",
   "Gateron Low Profile 2.0": "gateron-lp",
   "Gateron Low Profile 3.0": "gateron-lp",
   "Alps SKCM/L": "alps-aek",
   "Omron B3G/-S": "alps-at101",
-  "NMB Hi-Tek 725": "hitek-725",
+  "NMB Hi-Tek 725": "hitek-725-4th",
 };
 
 // ---------------------------------------------------------------------------

@@ -165,6 +165,140 @@ export const stabilizerChocV2PcbMountGenerator: CutoutGenerator = {
   },
 };
 
+function getChocV2PlateVariantAHalfSpacingMm(
+  keySizeU: PrecDecimalValue,
+): PrecDecimalValue | null {
+  if (keySizeU.gte("6.25")) return D("50");
+  if (keySizeU.gte(2)) return D("11.9025");
+  return null;
+}
+
+/**
+ * Kailh Choc V2 (CPG135301) Plate Mount stabilizer — Variant A.
+ * Single closed 16-vertex polygon (Y-down mm, wire channel along south/+Y edge):
+ * - 2U..<6.25U: 23.805 mm center-to-center (`±11.9025 mm`, outer `x ∈ [-14.93375, +14.93375]`)
+ * - >=6.25U: 100 mm center-to-center (`±50.0 mm`, outer `x ∈ [-53.03125, +53.03125]`)
+ * - Outer housings: `width = 6.0625 mm` (`s ± 3.03125`), `y ∈ [-4.15, +9.90]`
+ * - Horizontal wire channel: `y ∈ [+7.14375, +8.90]`
+ * - Center bridge (`x ∈ [-7.0, +7.0]`, `y ∈ [0, +7.14375]`) merges cleanly into the 14×14 switch cutout.
+ */
+export const stabilizerChocV2PlateVariantAGenerator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    const s = getChocV2PlateVariantAHalfSpacingMm(ctx.effectiveWidthU);
+    if (!s) return [];
+
+    const negS = s.neg();
+    const xHalf = D("3.03125");
+    const xBridge = D("7");
+
+    const yTop = D("-4.15");
+    const yBridgeTop = ZERO;
+    const barTop = D("7.14375");
+    const barBottom = D("8.9");
+    const yBot = D("9.9");
+
+    const poly = polygonCutout([
+      // Center bridge top -> right wire bar -> right housing
+      [xBridge.neg(), yBridgeTop],
+      [xBridge, yBridgeTop],
+      [xBridge, barTop],
+      [s.minus(xHalf), barTop],
+      [s.minus(xHalf), yTop],
+      [s.plus(xHalf), yTop],
+      [s.plus(xHalf), yBot],
+      [s.minus(xHalf), yBot],
+      [s.minus(xHalf), barBottom],
+      // Bottom wire bar -> left housing -> left wire bar back to bridge
+      [negS.plus(xHalf), barBottom],
+      [negS.plus(xHalf), yBot],
+      [negS.minus(xHalf), yBot],
+      [negS.minus(xHalf), yTop],
+      [negS.plus(xHalf), yTop],
+      [negS.plus(xHalf), barTop],
+      [xBridge.neg(), barTop],
+    ]);
+
+    let polys: Poly2D[] = [poly];
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};
+
+function getChocV2PlateVariantBHalfSpacingMm(
+  keySizeU: PrecDecimalValue,
+): PrecDecimalValue | null {
+  if (keySizeU.gte("6.25")) return D("50");
+  if (keySizeU.gte(2)) return D("12");
+  return null;
+}
+
+/**
+ * Kailh Choc V2 (CPG135301) Plate Mount stabilizer — Variant B.
+ * Single closed 20-vertex stepped U-shaped polygon (Y-down mm, wire channel along south/+Y):
+ * - 2U..<6.25U: 24 mm center-to-center (`±12.0 mm`, outer `x ∈ [-14.975, +14.975]`)
+ * - >=6.25U: 100 mm center-to-center (`±50.0 mm`, outer `x ∈ [-52.975, +52.975]`)
+ * - Upper housings: `width = 5.95 mm` (`s ± 2.975`), `y ∈ [-3.6309, +4.3191]`
+ * - Lower housings: `width = 4.55 mm` (`s ± 2.275`), `y ∈ [+4.3191, +9.8809]`
+ * - Horizontal wire channel: `y ∈ [+7.5809, +8.9809]` (sits cleanly below the 14×14 switch cutout)
+ */
+export const stabilizerChocV2PlateVariantBGenerator: CutoutGenerator = {
+  generate(ctx: CutoutGeneratorContext): Poly2D[] {
+    const s = getChocV2PlateVariantBHalfSpacingMm(ctx.effectiveWidthU);
+    if (!s) return [];
+
+    const negS = s.neg();
+    const xUpperHalf = D("2.975");
+    const xLowerHalf = D("2.275");
+
+    const yTop = D("-3.6309");
+    const yStep = D("4.3191");
+    const barTop = D("7.5809");
+    const barBottom = D("8.9809");
+    const yBot = D("9.8809");
+
+    const poly = polygonCutout([
+      // Wire channel top -> right housing clockwise
+      [negS.plus(xLowerHalf), barTop],
+      [s.minus(xLowerHalf), barTop],
+      [s.minus(xLowerHalf), yStep],
+      [s.minus(xUpperHalf), yStep],
+      [s.minus(xUpperHalf), yTop],
+      [s.plus(xUpperHalf), yTop],
+      [s.plus(xUpperHalf), yStep],
+      [s.plus(xLowerHalf), yStep],
+      [s.plus(xLowerHalf), yBot],
+      [s.minus(xLowerHalf), yBot],
+      [s.minus(xLowerHalf), barBottom],
+      // Wire channel bottom -> left housing clockwise back to start
+      [negS.plus(xLowerHalf), barBottom],
+      [negS.plus(xLowerHalf), yBot],
+      [negS.minus(xLowerHalf), yBot],
+      [negS.minus(xLowerHalf), yStep],
+      [negS.minus(xUpperHalf), yStep],
+      [negS.minus(xUpperHalf), yTop],
+      [negS.plus(xUpperHalf), yTop],
+      [negS.plus(xUpperHalf), yStep],
+      [negS.plus(xLowerHalf), yStep],
+    ]);
+
+    let polys: Poly2D[] = [poly];
+    if (ctx.autoOriented) {
+      polys = rotatePolys(polys, 90);
+    }
+    const stabRelRot = ctx.stabilizerRotationDeg ?? ZERO;
+    if (!stabRelRot.isZero()) {
+      polys = rotatePolys(polys, stabRelRot);
+    }
+    return polys;
+  },
+};
+
 function getGateronLpHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
   if (keySizeU.gte("6.25")) return D("50");
   if (keySizeU.gte(2)) return D("12");

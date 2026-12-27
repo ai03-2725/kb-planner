@@ -9,6 +9,33 @@ export interface ThirdPartyPackageLicense {
 }
 
 export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
+
+  // Reference Specifications & Footprints
+  {
+    name: "keebio/Keebio-Parts.pretty",
+    category: "Reference",
+    license: "MIT",
+    author: "Copyright (c) 2018 Keebio",
+    url: "https://github.com/keebio/Keebio-Parts.pretty",
+    notes: "Reference plate cutout dimensions for Kailh Choc V1 stabilizers",
+  },
+  {
+    name: "Keebio Plate Generator",
+    category: "Reference",
+    license: "MIT",
+    author: "Copyright (c) 2026 Keebio",
+    url: "https://github.com/keebio/kb-plategen",
+    notes: "Reference plate cutout dimensions for Kailh Choc V2 plate-mounted stabilizers"
+  },
+  {
+    name: "Salicylic-acid3/KiCAD_FootPrint",
+    category: "Reference",
+    license: "MIT",
+    author: "Copyright 2020 Salicylic_acid3",
+    url: "https://github.com/Salicylic-acid3/KiCAD_FootPrint",
+    notes: "Reference plate cutout dimensions for Kailh Choc V2 PCB/plate-mounted stabilizers",
+  },
+
   // Runtime Libraries
   {
     name: "solid-js & @solidjs/web",
@@ -144,25 +171,6 @@ export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
     url: "https://fonts.google.com/noto",
     notes: "International script and keyboard Unicode symbol fallback fonts.",
   },
-
-  // Reference Specifications & Footprints
-  {
-    name: "Keebio-Parts.pretty",
-    category: "Reference",
-    license: "MIT",
-    author: "Copyright (c) 2018 Keebio",
-    url: "https://github.com/keebio/Keebio-Parts.pretty",
-    notes: "Reference footprint dimensions for Kailh Choc V1 (CPG13500) stabilizers.",
-  },
-  // Temporarily disabled while Choc V2 PCB-mounted stabilizers are disabled in catalog.ts
-  // {
-  //   name: "KiCAD_FootPrint",
-  //   category: "Reference",
-  //   license: "MIT",
-  //   author: "Copyright 2020 Salicylic_acid3",
-  //   url: "https://github.com/Salicylic-acid3/KiCAD_FootPrint",
-  //   notes: "Reference footprint dimensions for Kailh Choc V2 (CPG135301) PCB-mounted stabilizers.",
-  // },
 ];
 
 export const LICENSE_TEXTS: Record<"MIT" | "Apache-2.0" | "OFL-1.1" | "BSL-1.0", string> = {
