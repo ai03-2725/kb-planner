@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "kbplan-locallib") (type "KiCad") (uri "${KIPRJMOD}/../../base/kbplan-locallib.pretty") (options "") (descr ""))
+)

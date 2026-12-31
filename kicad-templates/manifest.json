@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "base": {
+    "projectFile": "base/keyboard.kicad_pro",
+    "gitignoreFile": "base/.gitignore",
+    "localSymLib": "base/kbplan-locallib.pretty/kbplan-locallib.kicad_sym",
+    "pcbPreambleSource": "mcu/stm32f072cbt6/keyboard.kicad_pcb"
+  },
+  "mcu": [
+    {
+      "id": "ch32x035c8t6",
+      "dir": "mcu/ch32x035c8t6",
+      "sheetFile": "mcu-ch32x035c8t6.kicad_sch"
+    },
+    {
+      "id": "rp2040",
+      "dir": "mcu/rp2040",
+      "sheetFile": "mcu-rp2040.kicad_sch"
+    },
+    {
+      "id": "stm32f072cbt6",
+      "dir": "mcu/stm32f072cbt6",
+      "sheetFile": "mcu-stm32f072cbt6.kicad_sch"
+    }
+  ],
+  "usb": [
+    {
+      "id": "usb-type-c-31-m-12",
+      "dir": "usb/usb-type-c-31-m-12",
+      "sheetFile": "usb-type-c-31-m-12.kicad_sch"
+    },
+    {
+      "id": "usb-udb",
+      "dir": "usb/usb-udb",
+      "sheetFile": "usb-udb.kicad_sch"
+    }
+  ]
+}

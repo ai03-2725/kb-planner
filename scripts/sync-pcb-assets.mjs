@@ -3,9 +3,15 @@
  * Syncs lazy-loaded PCB generator assets into `public/pcb-assets/`:
  *   1. `mx-v2i-snapshot.json` — depth-1 shallow Git snapshot + parsed footprint previews of MX_V2i.pretty
  *   2. `kicad-std-assets.json` — KiCad 10 standard symbols (SW_Push, D, MountingHole) + diode footprints
- *   3. `templates.json`        — Cleaned MCU & USB templates extracted from `ai-context/3-pcb-gen/example-projects/`
+ *   3. `templates.json`        — Cleaned MCU & USB templates extracted from `kicad-templates/` (via `manifest.json`)
+ *   4. `previews.json`         — Lightweight 2D geometry previews for the Board Preview & Diode Placement Editor
  *
- * Usage: `pnpm sync:pcb-assets`
+ * Usage:
+ *   pnpm sync:pcb-assets                       # Full sync (MX_V2i + KiCad std libs + kicad-templates/)
+ *   pnpm sync:pcb-assets -- --templates-only   # Rebuild templates.json & refresh previews.json only
+ *
+ * Environment overrides:
+ *   KICAD_SHARED_DIR — Path to KiCad SharedSupport (contains `symbols/` and `footprints/`).
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,10 +21,29 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const EXAMPLES_DIR = path.join(REPO_ROOT, "ai-context/3-pcb-gen/example-projects");
+const TEMPLATES_DIR = path.join(REPO_ROOT, "kicad-templates");
 const OUT_DIR = path.join(REPO_ROOT, "public/pcb-assets");
-const KICAD_SHARED = "/Applications/KiCad/KiCad.app/Contents/SharedSupport";
 const MX_V2I_URL = "https://github.com/ai03-2725/MX_V2i.pretty";
+const TEMPLATES_ONLY = process.argv.includes("--templates-only");
+
+function resolveKicadSharedDir() {
+  const candidates = [
+    process.env.KICAD_SHARED_DIR,
+    "/Applications/KiCad/KiCad.app/Contents/SharedSupport",
+    "/usr/share/kicad",
+    "/usr/local/share/kicad",
+    "C:\\Program Files\\KiCad\\10.0\\share\\kicad",
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, "symbols/Switch.kicad_sym"))) {
+      return dir;
+    }
+  }
+  throw new Error(
+    `Could not locate KiCad standard libraries (symbols/Switch.kicad_sym). ` +
+      `Set KICAD_SHARED_DIR or pass --templates-only to sync only kicad-templates/.`,
+  );
+}
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -279,16 +304,17 @@ function buildMxV2iSnapshot() {
 // ---------------------------------------------------------------------------
 
 function buildKicadStdAssets() {
+  const kicadShared = resolveKicadSharedDir();
   const switchSymLib = fs.readFileSync(
-    path.join(KICAD_SHARED, "symbols/Switch.kicad_sym"),
+    path.join(kicadShared, "symbols/Switch.kicad_sym"),
     "utf8",
   );
   const deviceSymLib = fs.readFileSync(
-    path.join(KICAD_SHARED, "symbols/Device.kicad_sym"),
+    path.join(kicadShared, "symbols/Device.kicad_sym"),
     "utf8",
   );
   const mechSymLib = fs.readFileSync(
-    path.join(KICAD_SHARED, "symbols/Mechanical.kicad_sym"),
+    path.join(kicadShared, "symbols/Mechanical.kicad_sym"),
     "utf8",
   );
 
@@ -307,13 +333,13 @@ function buildKicadStdAssets() {
   };
 
   const diodeModPaths = {
-    "Diode_SMD:D_SOD-123": path.join(KICAD_SHARED, "footprints/Diode_SMD.pretty/D_SOD-123.kicad_mod"),
+    "Diode_SMD:D_SOD-123": path.join(kicadShared, "footprints/Diode_SMD.pretty/D_SOD-123.kicad_mod"),
     "Diode_SMD:Nexperia_CFP3_SOD-123W": path.join(
-      KICAD_SHARED,
+      kicadShared,
       "footprints/Diode_SMD.pretty/Nexperia_CFP3_SOD-123W.kicad_mod",
     ),
     "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal": path.join(
-      KICAD_SHARED,
+      kicadShared,
       "footprints/Diode_THT.pretty/D_DO-35_SOD27_P7.62mm_Horizontal.kicad_mod",
     ),
   };
@@ -334,7 +360,7 @@ function buildKicadStdAssets() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Sync MCU & USB Templates from `ai-context/3-pcb-gen/example-projects/`
+// 3. Sync MCU & USB Templates from `kicad-templates/` (driven by manifest.json)
 // ---------------------------------------------------------------------------
 
 function extractSheetInfo(rootSchText, sheetFile) {
@@ -393,94 +419,72 @@ function extractPcbPreviewFootprint(fpBlock) {
   };
 }
 
+function extractTemplateEntry(spec) {
+  const dir = path.join(TEMPLATES_DIR, spec.dir);
+  const rootSch = fs.readFileSync(path.join(dir, "keyboard.kicad_sch"), "utf8");
+  const rootUuid = rootSch.match(/^\t\(uuid "([^"]+)"\)/m)?.[1];
+  const { sheetUuid, sheetName } = extractSheetInfo(rootSch, spec.sheetFile);
+  const schematic = fs.readFileSync(path.join(dir, spec.sheetFile), "utf8");
+  const pcb = fs.readFileSync(path.join(dir, "keyboard.kicad_pcb"), "utf8");
+
+  const allFps = extractTopLevelBlocks(pcb, "\t(footprint ");
+  const pcbFootprints = allFps.filter((b) => b.includes(`(sheetfile "${spec.sheetFile}")`));
+  const pcbRouting = [
+    ...extractTopLevelBlocks(pcb, "\t(segment"),
+    ...extractTopLevelBlocks(pcb, "\t(via"),
+    ...extractTopLevelBlocks(pcb, "\t(zone"),
+  ];
+  const previewFootprints = pcbFootprints
+    .map(extractPcbPreviewFootprint)
+    .filter(Boolean);
+
+  return {
+    id: spec.id,
+    sheetName,
+    sheetFile: spec.sheetFile,
+    sourceRootUuid: rootUuid,
+    sourceSheetUuid: sheetUuid,
+    schematic,
+    pcbFootprints,
+    pcbRouting,
+    previewFootprints,
+  };
+}
+
 function buildTemplatesBundle() {
-  const baseDir = path.join(EXAMPLES_DIR, "mcu-stm32f072cbt6");
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(TEMPLATES_DIR, "manifest.json"), "utf8"),
+  );
   const baseProjectJson = JSON.parse(
-    fs.readFileSync(path.join(baseDir, "keyboard.kicad_pro"), "utf8"),
+    fs.readFileSync(path.join(TEMPLATES_DIR, manifest.base.projectFile), "utf8"),
   );
   // Reset sheets list (populated dynamically on export)
   baseProjectJson.sheets = [];
-  const gitignore = fs.readFileSync(path.join(baseDir, ".gitignore"), "utf8");
+  const gitignore = fs.readFileSync(
+    path.join(TEMPLATES_DIR, manifest.base.gitignoreFile),
+    "utf8",
+  );
   const localLibSym = fs.readFileSync(
-    path.join(EXAMPLES_DIR, "mcu-ch32x035c8t6/kbplan-locallib.pretty/kbplan-locallib.kicad_sym"),
+    path.join(TEMPLATES_DIR, manifest.base.localSymLib),
     "utf8",
   );
 
   // Extract board header + layers + setup from reference KiCad 10 PCB
-  const refPcb = fs.readFileSync(path.join(baseDir, "keyboard.kicad_pcb"), "utf8");
+  const refPcb = fs.readFileSync(
+    path.join(TEMPLATES_DIR, manifest.base.pcbPreambleSource),
+    "utf8",
+  );
   const firstFpIdx = refPcb.indexOf("\t(footprint ");
   const pcbPreamble = refPcb.slice(0, firstFpIdx);
 
-  const mcuSpecs = [
-    { id: "ch32x035c8t6", dir: "mcu-ch32x035c8t6", sheetFile: "mcu-ch32x035c8t6.kicad_sch" },
-    { id: "rp2040", dir: "mcu-rp2040", sheetFile: "mcu-rp2040.kicad_sch" },
-    { id: "stm32f072cbt6", dir: "mcu-stm32f072cbt6", sheetFile: "mcu-stm32f072cbt6.kicad_sch" },
-  ];
-
   const mcu = {};
-  for (const spec of mcuSpecs) {
-    const dir = path.join(EXAMPLES_DIR, spec.dir);
-    const rootSch = fs.readFileSync(path.join(dir, "keyboard.kicad_sch"), "utf8");
-    const rootUuid = rootSch.match(/^\t\(uuid "([^"]+)"\)/m)?.[1];
-    const { sheetUuid, sheetName } = extractSheetInfo(rootSch, spec.sheetFile);
-    const schematic = fs.readFileSync(path.join(dir, spec.sheetFile), "utf8");
-    const pcb = fs.readFileSync(path.join(dir, "keyboard.kicad_pcb"), "utf8");
-
-    const allFps = extractTopLevelBlocks(pcb, "\t(footprint ");
-    const pcbFootprints = allFps.filter((b) => b.includes(`(sheetfile "${spec.sheetFile}")`));
-    const pcbRouting = [
-      ...extractTopLevelBlocks(pcb, "\t(segment"),
-      ...extractTopLevelBlocks(pcb, "\t(via"),
-      ...extractTopLevelBlocks(pcb, "\t(zone"),
-    ];
-    const previewFootprints = pcbFootprints
-      .map(extractPcbPreviewFootprint)
-      .filter(Boolean);
-
-    mcu[spec.id] = {
-      id: spec.id,
-      sheetName,
-      sheetFile: spec.sheetFile,
-      sourceRootUuid: rootUuid,
-      sourceSheetUuid: sheetUuid,
-      schematic,
-      pcbFootprints,
-      pcbRouting,
-      previewFootprints,
-    };
+  for (const spec of manifest.mcu) {
+    mcu[spec.id] = extractTemplateEntry(spec);
   }
 
-  const usbSpecs = [
-    { id: "usb-type-c-31-m-12", dir: "mcu-ch32x035c8t6", sheetFile: "usb-type-c-31-m-12.kicad_sch" },
-    { id: "usb-udb", dir: "usb-udb", sheetFile: "usb-udb.kicad_sch" },
-  ];
-
   const usb = {};
-  for (const spec of usbSpecs) {
-    const dir = path.join(EXAMPLES_DIR, spec.dir);
-    const rootSch = fs.readFileSync(path.join(dir, "keyboard.kicad_sch"), "utf8");
-    const rootUuid = rootSch.match(/^\t\(uuid "([^"]+)"\)/m)?.[1];
-    const { sheetUuid, sheetName } = extractSheetInfo(rootSch, spec.sheetFile);
-    const schematic = fs.readFileSync(path.join(dir, spec.sheetFile), "utf8");
-    const pcb = fs.readFileSync(path.join(dir, "keyboard.kicad_pcb"), "utf8");
-
-    const allFps = extractTopLevelBlocks(pcb, "\t(footprint ");
-    const pcbFootprints = allFps.filter((b) => b.includes(`(sheetfile "${spec.sheetFile}")`));
-    const previewFootprints = pcbFootprints
-      .map(extractPcbPreviewFootprint)
-      .filter(Boolean);
-
-    usb[spec.id] = {
-      id: spec.id,
-      sheetName,
-      sheetFile: spec.sheetFile,
-      sourceRootUuid: rootUuid,
-      sourceSheetUuid: sheetUuid,
-      schematic,
-      pcbFootprints,
-      pcbRouting: [],
-      previewFootprints,
-    };
+  for (const spec of manifest.usb) {
+    usb[spec.id] = extractTemplateEntry(spec);
   }
 
   const outPath = path.join(OUT_DIR, "templates.json");
@@ -506,8 +510,24 @@ function buildTemplatesBundle() {
   };
 }
 
-const mxPreviews = buildMxV2iSnapshot();
-const stdPreviews = buildKicadStdAssets();
+let mxPreviews;
+let stdPreviews;
+if (TEMPLATES_ONLY) {
+  const existingPreviewPath = path.join(OUT_DIR, "previews.json");
+  if (!fs.existsSync(existingPreviewPath)) {
+    throw new Error(
+      `Cannot run --templates-only because ${existingPreviewPath} does not exist yet. Run a full sync first.`,
+    );
+  }
+  const existing = JSON.parse(fs.readFileSync(existingPreviewPath, "utf8"));
+  mxPreviews = existing.mxV2i;
+  stdPreviews = existing.diodes;
+  console.log("Skipping MX_V2i.pretty and KiCad std library sync (--templates-only).");
+} else {
+  mxPreviews = buildMxV2iSnapshot();
+  stdPreviews = buildKicadStdAssets();
+}
+
 const templatePreviews = buildTemplatesBundle();
 
 const previewOutPath = path.join(OUT_DIR, "previews.json");

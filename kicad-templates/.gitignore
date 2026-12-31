@@ -1,0 +1,7 @@
+# KiCad temporary, backup, and local UI state files
+*-backups/
+*.kicad_prl
+*.bak
+*.lck
+fp-info-cache
+.DS_Store

@@ -27,7 +27,7 @@ describe("KiCad 10 PCB starter project & Git submodule ZIP export", () => {
     const raw = fs.readFileSync(
       path.resolve(
         process.cwd(),
-        "ai-context/3-pcb-gen/example-projects/switch-placement-test.kbplan.json",
+        "tests/fixtures/switch-placement-test.kbplan.json",
       ),
       "utf8",
     );

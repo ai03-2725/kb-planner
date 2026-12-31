@@ -1,0 +1,221 @@
+{
+  "tool": "ai03-kb-planner",
+  "schemaVersion": 1,
+  "name": "Untitled Keyboard",
+  "rootGroupId": "root",
+  "nodes": {
+    "root": {
+      "type": "group",
+      "id": "root",
+      "parentId": null,
+      "name": "Keyboard",
+      "locked": false,
+      "childIds": [
+        "key_d2bc7a69-27f1-4abc-ba8f-7b445f69fa33",
+        "key_f7cf4fc4-1851-4f44-986d-859f2aa467c1",
+        "key_bbdb412c-b031-4c0c-9a97-527b76e2c7d5",
+        "key_b97caa87-c3fd-4f97-9881-d8a897114988",
+        "key_9eb7b98f-7316-47b0-8f5b-39692384071a",
+        "key_202f7219-b4d9-4083-b144-8c826a9feb40",
+        "key_a34c5613-bef9-473f-be67-0750c61f1672",
+        "key_1d6f8721-49f0-4241-a62e-ae2be132ae88"
+      ],
+      "parentOriginX": "0",
+      "parentOriginY": "0",
+      "rotationOriginX": "0",
+      "rotationOriginY": "0",
+      "rotationAngle": "0",
+      "ignoreCollisions": false,
+      "geometry": {
+        "pitchX": "19.05",
+        "pitchY": "19.05",
+        "insetX": "0.475",
+        "insetY": "0.475",
+        "insetYLinked": true,
+        "outerCornerRadius": "0.5",
+        "innerCornerRadius": "0.5",
+        "innerRadiusLinked": true
+      },
+      "opacity": "1",
+      "keycapColor": "#e2e6ec",
+      "legendFont": "google-sans-flex",
+      "defaultLegendStyle": {
+        "fontSize": "3.4",
+        "color": "#1e2430"
+      },
+      "positionLegendStyles": {},
+      "keytop": {
+        "sideInset": "2.6",
+        "topInset": "0.5",
+        "bottomInset": "3.5136",
+        "cornerRadius": "1.325",
+        "shading": "flat"
+      },
+      "ignoreForManufacturing": false,
+      "switchType": "Cherry MX",
+      "switchCutoutStyle": "mx-14",
+      "stabilizerType": "mx-basic",
+      "stabilizerRotation": "0"
+    },
+    "key_d2bc7a69-27f1-4abc-ba8f-7b445f69fa33": {
+      "type": "key",
+      "id": "key_d2bc7a69-27f1-4abc-ba8f-7b445f69fa33",
+      "parentId": "root",
+      "locked": false,
+      "x": "0",
+      "y": "0",
+      "width": "1",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW1"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_f7cf4fc4-1851-4f44-986d-859f2aa467c1": {
+      "type": "key",
+      "id": "key_f7cf4fc4-1851-4f44-986d-859f2aa467c1",
+      "parentId": "root",
+      "locked": false,
+      "x": "1",
+      "y": "0",
+      "width": "1",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW2"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_bbdb412c-b031-4c0c-9a97-527b76e2c7d5": {
+      "type": "key",
+      "id": "key_bbdb412c-b031-4c0c-9a97-527b76e2c7d5",
+      "parentId": "root",
+      "locked": false,
+      "x": "2",
+      "y": "0",
+      "width": "1",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW3"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_b97caa87-c3fd-4f97-9881-d8a897114988": {
+      "type": "key",
+      "id": "key_b97caa87-c3fd-4f97-9881-d8a897114988",
+      "parentId": "root",
+      "locked": false,
+      "x": "0",
+      "y": "1",
+      "width": "2",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW4"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_9eb7b98f-7316-47b0-8f5b-39692384071a": {
+      "type": "key",
+      "id": "key_9eb7b98f-7316-47b0-8f5b-39692384071a",
+      "parentId": "root",
+      "locked": false,
+      "x": "0",
+      "y": "1",
+      "width": "1",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW5"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_202f7219-b4d9-4083-b144-8c826a9feb40": {
+      "type": "key",
+      "id": "key_202f7219-b4d9-4083-b144-8c826a9feb40",
+      "parentId": "root",
+      "locked": false,
+      "x": "1",
+      "y": "1",
+      "width": "1",
+      "height": "1",
+      "rotation": "0",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW6"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_a34c5613-bef9-473f-be67-0750c61f1672": {
+      "type": "key",
+      "id": "key_a34c5613-bef9-473f-be67-0750c61f1672",
+      "parentId": "root",
+      "locked": false,
+      "x": "2.5",
+      "y": "1.5",
+      "width": "1",
+      "height": "1",
+      "rotation": "15",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW7"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    },
+    "key_1d6f8721-49f0-4241-a62e-ae2be132ae88": {
+      "type": "key",
+      "id": "key_1d6f8721-49f0-4241-a62e-ae2be132ae88",
+      "parentId": "root",
+      "locked": false,
+      "x": "4",
+      "y": "1.5",
+      "width": "1",
+      "height": "1",
+      "rotation": "15",
+      "ignoreCollisions": false,
+      "opacity": "1",
+      "legends": {
+        "top-left": {
+          "text": "SW8"
+        }
+      },
+      "homing": "none",
+      "ignoreForManufacturing": false
+    }
+  }
+}

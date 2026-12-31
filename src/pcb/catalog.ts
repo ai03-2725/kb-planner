@@ -309,8 +309,8 @@ function makeDiodeSpec(
 }
 
 /**
- * Default SMD (`SOD-123` / `SOD-123W`) diode offsets per switch footprint,
- * extracted verbatim from `ai-context/3-pcb-gen/example-projects/diode-placement-test`.
+ * Default SMD (`SOD-123` / `SOD-123W`) diode offsets per switch footprint
+ * (derived from KiCad 10 reference diode placements).
  */
 export const DEFAULT_SMD_DIODE_PLACEMENTS: Record<PcbSwitchFootprintId, DiodePlacementSpec> = {
   "alps-skcm": makeDiodeSpec("7.14375", "-3.175"),
@@ -331,8 +331,8 @@ export const DEFAULT_SMD_DIODE_PLACEMENTS: Record<PcbSwitchFootprintId, DiodePla
 };
 
 /**
- * Default through-hole (`DO-35 7.62 mm`) diode offsets per switch footprint,
- * extracted verbatim from `ai-context/3-pcb-gen/example-projects/diode-placement-test`.
+ * Default through-hole (`DO-35 7.62 mm`) diode offsets per switch footprint
+ * (derived from KiCad 10 reference diode placements).
  */
 export const DEFAULT_THT_DIODE_PLACEMENTS: Record<PcbSwitchFootprintId, DiodePlacementSpec> = {
   "alps-skcm": makeDiodeSpec("9.525", "3.81"),
@@ -382,22 +382,22 @@ export const MCU_TEMPLATE_CATALOG: Record<McuTemplateId, McuTemplateMeta> = {
   },
   stm32f072cbt6: {
     id: "stm32f072cbt6",
-    label: "STM32F072CBT6",
-    description: "ARM Cortex-M0 (LQFP-48), crystal-less USB, 3.3V LDO, reset/boot switches (800-series refdes).",
+    label: "STM32F072CBT6 (LQFP-48)",
+    description: "Reasonably simple, well-balanced MCU which has been proven over years of keyboard use. Hand-solderable.",
     sheetName: "MCU-STM32F072CBT6",
     sheetFile: "mcu-stm32f072cbt6.kicad_sch",
   },
   rp2040: {
     id: "rp2040",
-    label: "RP2040",
-    description: "Dual Cortex-M0+ (QFN-56) with QSPI flash, 12 MHz crystal, 3.3V LDO, pre-routed fanout (800-series refdes).",
+    label: "RP2040 (QFN-56)",
+    description: "Very powerful and low-cost, but requires tons of external components. Fine-pitch QFP and piles of 0402 components makes this unsuitable for home assembly.",
     sheetName: "MCU-RP2040",
     sheetFile: "mcu-rp2040.kicad_sch",
   },
   ch32x035c8t6: {
     id: "ch32x035c8t6",
-    label: "CH32X035C8T6",
-    description: "RISC-V 5V-native MCU (LQFP-48), minimal BOM, crystal-less USB (800-series refdes).",
+    label: "CH32X035C8T6 (LQFP-48, experimental)",
+    description: "Extremely simple with very few parts, runs direct from 5V, tons of GPIO. WARNING: QMK support is currently in progress and not yet merged.",
     sheetName: "MCU-CH32X035C8T6",
     sheetFile: "mcu-ch32x035c8t6.kicad_sch",
     usesLocalLib: true,

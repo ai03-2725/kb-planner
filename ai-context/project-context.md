@@ -40,7 +40,7 @@ For full original design rationale and requirements, see [original-brainstorming
   - `pnpm test` / `pnpm test:watch` — run Vitest suite (**15 files, 103 tests**, including KiCad 10 CLI ERC/DRC/netlist & Git submodule integration checks)
   - `pnpm build` — run `tsc --noEmit && vite build` (must pass with zero errors and zero chunk-size warnings)
   - `pnpm typecheck` — `tsc --noEmit`
-  - `pnpm sync:pcb-assets` — refresh `public/pcb-assets/*.json` from `MX_V2i.pretty`, KiCad 10 stdlib, and example templates
+  - `pnpm sync:pcb-assets` — refresh `public/pcb-assets/*.json` from `MX_V2i.pretty`, KiCad 10 stdlib, and `kicad-templates/` (pass `-- --templates-only` to rebuild only `templates.json` + `previews.json`)
 
 ### Crucial Solid.js 2.0 Gotchas (Do Not Use Solid 1.x APIs)
 1. **Imports:** Core reactivity (`createSignal`, `createMemo`, `createEffect`, `For`, `Show`, `onCleanup`) comes from `"solid-js"`. DOM mounting (`render`, `Portal`, `JSX` types) comes from `"@solidjs/web"`. There is no `solid-js/web` or `solid-js/store` subpath.
@@ -53,6 +53,16 @@ For full original design rationale and requirements, see [original-brainstorming
 ## 3. Directory & Module Map
 
 ```text
+kicad-templates/                       # Standalone contributor-friendly KiCad 10 PCB starter templates
+  README.md                            # Authoring conventions & contributor guide
+  manifest.json                        # Declarative template registry read by scripts/sync-pcb-assets.mjs
+  base/                                # Shared base keyboard.kicad_pro, starter .gitignore & kbplan-locallib.pretty
+  mcu/{ch32x035c8t6,rp2040,stm32f072cbt6}/  # Standalone MCU template projects (800-series refdes)
+  usb/{usb-type-c-31-m-12,usb-udb}/         # Standalone USB / daughterboard template projects (900-series refdes)
+
+scripts/
+  sync-pcb-assets.mjs                  # Builds public/pcb-assets/*.json (supports --templates-only & KICAD_SHARED_DIR)
+
 public/fonts/
   DINish-Variable.woff2                # Self-hosted DINish variable UI typeface (slnt, wdth, wght)
   GoogleSansFlex-Rounded.{woff2,ttf}   # Pre-instanced fully static ROND=100, wght=500
@@ -159,7 +169,7 @@ src/
         ├── ImageExportView.tsx        # Raster/SVG Image Export workspace + live preview + Ignore-for-manufacturing exclusion toggle
         └── AboutView.tsx              # Overview, shortcut cheat sheet, collapsible Third-Party Licenses
 
-tests/                                 # Vitest unit suites (103 tests)
+tests/                                 # Vitest unit suites (103 tests) + tests/fixtures/
   collision.test.ts, export.test.ts, geometry.test.ts, history.test.ts, kle.test.ts,
   operations.test.ts, pcbExport.test.ts, pcbMatrix.test.ts, plate.test.ts, presets.test.ts,
   serialize.test.ts, shortcuts.test.ts, snapping.test.ts, transforms.test.ts, zoom.test.ts
@@ -193,7 +203,17 @@ docs/
 - **Cross-pitch operations (`operations.ts`):** Ungrouping or drag-reparenting across differing pitches checks `checkPitchMismatch` / `willNodeReparentChangePitch`, prompts `PitchConversionModal`, and converts U dimensions/positions at full 30-digit precision while preserving exact world `mm` stem centers and physical sizes.
 
 ### Fonts, Legends & Exports
-- **Why static TTFs exist in `public/fonts/`:** Canvas 2D, `opentype.js`, and `pdf-lib` do not reliably apply CSS variable-font axes (`ROND: 100`) or decode WOFF2 directly. Pre-instancing `GoogleSansFlex-Rounded.{woff2,ttf}` (`ROND=100, wght=500`) and subsetted `NotoSans{Symbols2,Symbols,Math}-Keyboard.ttf` via `fontTools` ensures identical rounded Latin + keyboard Unicode symbols (`⏏`, `⌘`, `⌥`, `⇧`, `⌫`, `↵`, `⇥`, arrows, media icons) across Canvas 2D, outlined SVG paths, and 1:1 PDFs.
+- **Why static TTFs exist in `kicad-templates/                       # Standalone contributor-friendly KiCad 10 PCB starter templates
+  README.md                            # Authoring conventions & contributor guide
+  manifest.json                        # Declarative template registry read by scripts/sync-pcb-assets.mjs
+  base/                                # Shared base keyboard.kicad_pro, starter .gitignore & kbplan-locallib.pretty
+  mcu/{ch32x035c8t6,rp2040,stm32f072cbt6}/  # Standalone MCU template projects (800-series refdes)
+  usb/{usb-type-c-31-m-12,usb-udb}/         # Standalone USB / daughterboard template projects (900-series refdes)
+
+scripts/
+  sync-pcb-assets.mjs                  # Builds public/pcb-assets/*.json (supports --templates-only & KICAD_SHARED_DIR)
+
+public/fonts/`:** Canvas 2D, `opentype.js`, and `pdf-lib` do not reliably apply CSS variable-font axes (`ROND: 100`) or decode WOFF2 directly. Pre-instancing `GoogleSansFlex-Rounded.{woff2,ttf}` (`ROND=100, wght=500`) and subsetted `NotoSans{Symbols2,Symbols,Math}-Keyboard.ttf` via `fontTools` ensures identical rounded Latin + keyboard Unicode symbols (`⏏`, `⌘`, `⌥`, `⇧`, `⌫`, `↵`, `⇥`, arrows, media icons) across Canvas 2D, outlined SVG paths, and 1:1 PDFs.
 - **Legend wrapping (`legendWrap.ts` + `textOutliner.ts`):** Never horizontally squeeze legends. Wrap using CSS `break-word` semantics + forced `\n` / `\\n` breaks across Canvas 2D, SVG `<text>`, SVG `<path>`, and 1:1 PDF.
 - **KLE Importer (`src/importers/kle.ts`):** Uses `json5` + exact `PrecDecimal` directly (intentionally replaced `@ijprest/kle-serial` due to its known `rx`/`ry` cursor-reset omission). Supports bracketless KLE raw data and auto-groups rotated `(rx, ry, r)` clusters into subgroups with `parentOrigin = (rx, ry)` and `rotationOrigin = (0, 0)`.
 - **PDF 1:1 arcs (`exportPdf.ts`):** Converts `ContourPath` circular arcs into exact cubic Beziers (`k = (4/3) * tan(Δ/4)`) scaled by `MM_TO_PT = 72 / 25.4` for sub-micron accuracy across multi-page tiled sheets.
