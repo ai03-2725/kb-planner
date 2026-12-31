@@ -71,13 +71,13 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
   {
     id: "wiring",
     label: "Matrix Wiring",
-    description: "Assign electrical rows & columns per key",
+    description: "Assign electrical rows and columns",
     icon: "circuitry",
   },
   {
     id: "pcb-gen",
     label: "PCB Generator",
-    description: "Generate KiCad PCB starter project",
+    description: "Generate KiCad starter project",
     icon: "cpu",
   },
   {
