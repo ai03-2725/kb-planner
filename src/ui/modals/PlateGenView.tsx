@@ -735,7 +735,7 @@ export function PlateGenView() {
               value={platePrefs().dxfLayerMode}
               options={[
                 { value: "merged", label: "Single Layer (Merged)" },
-                { value: "separated", label: "Separated (Outline / Switches / Stabs)" },
+                { value: "separated", label: "Separated (Outline / Switches / Stabilizers)" },
               ]}
               onChange={(dxfLayerMode) => updatePlatePrefs({ dxfLayerMode })}
             />

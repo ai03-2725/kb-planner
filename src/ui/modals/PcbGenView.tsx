@@ -1127,7 +1127,7 @@ export function PcbGenView() {
               <div class="font-mono text-xs font-semibold text-text">
                 {plan().stabilizers.length}
               </div>
-              <div class="text-[10px] text-text-muted">Stabs</div>
+              <div class="text-[10px] text-text-muted">Stabilizers</div>
             </div>
           </div>
 
