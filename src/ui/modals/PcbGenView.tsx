@@ -1103,9 +1103,12 @@ export function PcbGenView() {
             }
           />
           <div class="flex flex-col gap-2 border-t border-border pt-2.5">
-            <span class="text-[11px] font-semibold text-text">Note</span>
+            <span class="text-[11px] font-semibold text-text">Notes</span>
             <p class="text-text text-[11px]">This PCB generator generates locked footprints and key bound drawings to prevent accidentally moving them.</p>
             <p class="text-text text-[11px]">If you find the default magenta highlights in the KiCad PCB editor annoying, switch to "Objects" in the right Appearance pane and deselect "Locked Item Shadow".</p>
+            <br/>
+            <p class="text-text text-[11px]">For rotating switch footprints, it is highly recommended to use Keyboard Planner's built-in "Manufacturing Switch Rotation" option (click a key in this PCB generator screen to show) rather than manually unlocking footprints in KiCad and risking de-sync and misplacement.</p>
+            
           </div>
         </div>
 
@@ -1386,7 +1389,7 @@ export function PcbGenView() {
                     </FieldWrapper>
 
                     <FieldWrapper
-                      label="Sw. Rot."
+                      label="Switch Rotation"
                       inherited={kd().attrs.switchRotation.inheritedFrom !== null}
                       canRevert={kd().key.switchRotation !== undefined}
                       onRevert={() =>
