@@ -15,6 +15,7 @@ import { Checkbox } from "../primitives/Checkbox";
 import { Modal } from "../primitives/Modal";
 import { PhIcon } from "../primitives/PhIcon";
 import { KleExportModal } from "./KleExportModal";
+import { KleRawImportModal } from "./KleRawImportModal";
 
 interface SpecialKeyPreviewData {
   viewBox: string;
@@ -544,6 +545,9 @@ export function EditorModals() {
           );
         }}
       </Show>
+
+      {/* KLE Raw Data Paste Import Modal */}
+      <KleRawImportModal open={modal()?.type === "import-kle-raw"} onClose={close} />
 
       {/* Lossy KLE Export Modal */}
       <KleExportModal open={modal()?.type === "export-kle"} onClose={close} />

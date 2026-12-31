@@ -95,8 +95,16 @@ function kleSizeToMm(kleSize: number): string {
   return toDecimalStr(D(mm.toFixed(2)));
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function stripBom(rawText: string): string {
+  return rawText.charCodeAt(0) === 0xfeff ? rawText.slice(1) : rawText;
+}
+
 function parseKleArray(rawText: string): unknown[] | null {
-  const trimmed = rawText.trim();
+  const trimmed = stripBom(rawText).trim();
   if (!trimmed) return null;
 
   try {
@@ -122,7 +130,7 @@ interface KleRowProp {
   a?: number;
   f?: number;
   f2?: number;
-  fa?: (number | undefined)[];
+  fa?: (number | null | undefined)[];
   c?: string;
   t?: string;
   x?: number;
@@ -144,22 +152,7 @@ interface KleRowProp {
   _so?: boolean;
 }
 
-/**
- * Imports a Keyboard Layout Editor (KLE) JSON or JSON5 raw-data string into a
- * Keyboard Planner document using exact `decimal.js` arithmetic.
- *
- * Properly implements KLE's `rx`/`ry` cluster cursor reset semantics and
- * automatically groups keys sharing a non-zero `(rx, ry, r)` rotation origin
- * into dedicated subgroups.
- */
-export function importKleJson(rawText: string): KleImportResult {
-  const rows = parseKleArray(rawText);
-  if (!rows) {
-    return {
-      ok: false,
-      error: "Failed to parse KLE JSON. Expected a KLE layout array or raw data rows.",
-    };
-  }
+function parseKleRows(rows: unknown[]): KleImportResult {
 
   let layoutName = "Imported KLE Layout";
   let align = 4;
@@ -301,7 +294,7 @@ export function importKleJson(rawText: string): KleImportResult {
           }
 
           const slotSize = orderedSizes[i];
-          if (typeof slotSize === "number" && slotSize !== defaultTextSize) {
+          if (typeof slotSize === "number" && slotSize > 0 && slotSize !== defaultTextSize) {
             slot.fontSize = kleSizeToMm(slotSize);
           }
 
@@ -401,7 +394,9 @@ export function importKleJson(rawText: string): KleImportResult {
           for (let i = 1; i < 12; i += 1) curTextSizes[i] = p.f2;
         }
         if (Array.isArray(p.fa)) {
-          curTextSizes = p.fa.slice(0, 12);
+          curTextSizes = p.fa
+            .slice(0, 12)
+            .map((s) => (typeof s === "number" && s > 0 ? s : undefined));
         }
         if (typeof p.c === "string") curColor = p.c;
         if (typeof p.t === "string") {
@@ -431,6 +426,16 @@ export function importKleJson(rawText: string): KleImportResult {
         if (typeof p._rc === "number" && Number.isFinite(p._rc)) indepSwitchAngle = D(p._rc);
         if (typeof p._ss === "boolean") shift6U = p._ss;
         if (typeof p._so === "boolean") skipOrientationFix = p._so;
+      } else if (Array.isArray(item)) {
+        return {
+          ok: false,
+          error: `Invalid KLE format: unexpected nested array in row ${rowIdx}.`,
+        };
+      } else {
+        return {
+          ok: false,
+          error: `Invalid KLE format: row ${rowIdx} contains an invalid entry (expected a key label string or property object).`,
+        };
       }
     }
 
@@ -448,4 +453,99 @@ export function importKleJson(rawText: string): KleImportResult {
       ignoredSwitchRotationCount,
     },
   };
+}
+
+/**
+ * Imports a Keyboard Layout Editor (KLE) JSON or JSON5 raw-data string into a
+ * Keyboard Planner document using exact `decimal.js` arithmetic.
+ *
+ * Properly implements KLE's `rx`/`ry` cluster cursor reset semantics and
+ * automatically groups keys sharing a non-zero `(rx, ry, r)` rotation origin
+ * into dedicated subgroups.
+ */
+export function importKleJson(rawText: string): KleImportResult {
+  const rows = parseKleArray(rawText);
+  if (!rows) {
+    return {
+      ok: false,
+      error: "Failed to parse KLE JSON. Expected a KLE layout array or raw data rows.",
+    };
+  }
+  return parseKleRows(rows);
+}
+
+const DOWNLOADED_KLE_JSON_ERROR =
+  'This looks like a downloaded KLE JSON file (wrapped in outer brackets [...]). Use "Import KLE JSON..." for downloaded JSON files, or paste the contents of KLE\'s "Raw data" tab without outer brackets.';
+
+/**
+ * Imports text copied directly from Keyboard Layout Editor's "Raw data" tab.
+ *
+ * Unlike downloaded KLE JSON files, KLE raw data omits the outer `[...]` array
+ * wrapper and uses JSON5/RJSON syntax (unquoted keys, optional trailing commas),
+ * including single-row layouts like `["Esc","1","2"]` or `[{w:1.5},"Tab","Q"]`.
+ */
+export function importKleRawData(rawText: string): KleImportResult {
+  const trimmed = stripBom(rawText).trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: "Please paste KLE raw data before importing.",
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON5.parse(`[${trimmed}]`);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Invalid syntax.";
+    return {
+      ok: false,
+      error: `Failed to parse KLE raw data: ${detail}`,
+    };
+  }
+
+  if (!Array.isArray(parsed)) {
+    return {
+      ok: false,
+      error: "Failed to parse KLE raw data. Expected comma-separated KLE rows.",
+    };
+  }
+
+  if (
+    parsed.length === 1 &&
+    isPlainObject(parsed[0]) &&
+    parsed[0].tool === "ai03-kb-planner"
+  ) {
+    return {
+      ok: false,
+      error:
+        'This looks like a Keyboard Planner (.kbplan.json) file. Use the main "Import" button to open Keyboard Planner JSON files.',
+    };
+  }
+
+  if (parsed.length === 1 && Array.isArray(parsed[0])) {
+    const onlyRow = parsed[0];
+    if (onlyRow.some((entry) => Array.isArray(entry))) {
+      return { ok: false, error: DOWNLOADED_KLE_JSON_ERROR };
+    }
+    if (
+      onlyRow.length === 1 &&
+      isPlainObject(onlyRow[0]) &&
+      ("name" in onlyRow[0] || "author" in onlyRow[0] || "backcolor" in onlyRow[0])
+    ) {
+      return { ok: false, error: DOWNLOADED_KLE_JSON_ERROR };
+    }
+  }
+
+  const res = parseKleRows(parsed);
+  if (!res.ok) return res;
+
+  if (res.stats.keyCount === 0) {
+    return {
+      ok: false,
+      error: "No keys were found in the pasted KLE raw data.",
+    };
+  }
+
+  return res;
 }

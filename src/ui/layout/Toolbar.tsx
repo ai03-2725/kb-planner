@@ -357,10 +357,20 @@ export function Toolbar() {
               id: "kle",
               label: "Import KLE JSON...",
               icon: "upload-simple",
-              description: "Convert Keyboard Layout Editor data",
+              description: "Convert a downloaded KLE JSON file",
               onSelect: () =>
                 editorStore.guardUnsavedChanges("import a KLE JSON layout", () =>
                   kleFileInputRef?.click(),
+                ),
+            },
+            {
+              id: "kle-raw",
+              label: "Import KLE raw data...",
+              icon: "code",
+              description: 'Paste text from KLE\'s "Raw data" tab',
+              onSelect: () =>
+                editorStore.guardUnsavedChanges("import a KLE raw data layout", () =>
+                  editorStore.openKleRawImportModal(),
                 ),
             },
           ]}

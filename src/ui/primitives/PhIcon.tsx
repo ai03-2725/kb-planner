@@ -8,6 +8,7 @@ import caretDownSvg from "@phosphor-icons/core/assets/regular/caret-down.svg?raw
 import caretRightSvg from "@phosphor-icons/core/assets/regular/caret-right.svg?raw";
 import checkSvg from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import circuitrySvg from "@phosphor-icons/core/assets/regular/circuitry.svg?raw";
+import codeSvg from "@phosphor-icons/core/assets/regular/code.svg?raw";
 import copySimpleSvg from "@phosphor-icons/core/assets/regular/copy-simple.svg?raw";
 import cpuSvg from "@phosphor-icons/core/assets/regular/cpu.svg?raw";
 import cubeFocusSvg from "@phosphor-icons/core/assets/regular/cube-focus.svg?raw";
@@ -52,6 +53,7 @@ const PHOSPHOR_ICONS = {
   "caret-right": caretRightSvg,
   check: checkSvg,
   circuitry: circuitrySvg,
+  code: codeSvg,
   "copy-simple": copySimpleSvg,
   cpu: cpuSvg,
   "cube-focus": cubeFocusSvg,

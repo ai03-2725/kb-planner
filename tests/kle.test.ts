@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { D } from "../src/engine/decimal";
 import { getKeyStemWorldMm, getKeyToWorldTransform } from "../src/engine/transforms";
 import { exportKle } from "../src/exporters/kle";
-import { importKleJson } from "../src/importers/kle";
+import { importKleJson, importKleRawData } from "../src/importers/kle";
 import {
   createEmptyDocument,
   createGroupNode,
@@ -140,6 +140,102 @@ describe("KLE JSON importer", () => {
   it("cleanly rejects invalid or empty KLE input", () => {
     expect(importKleJson("").ok).toBe(false);
     expect(importKleJson("{not valid kle").ok).toBe(false);
+  });
+});
+
+describe("KLE raw data tab importer", () => {
+  it("imports single-row raw data without outer brackets (plain keys and prop-prefixed row)", () => {
+    const plain = importKleRawData('["Esc","1","2"]');
+    expect(plain.ok).toBe(true);
+    if (!plain.ok) return;
+    expect(plain.stats.keyCount).toBe(3);
+
+    const withProps = importKleRawData('[{w:1.5},"Tab","Q","W"]');
+    expect(withProps.ok).toBe(true);
+    if (!withProps.ok) return;
+    expect(withProps.stats.keyCount).toBe(3);
+    const root = withProps.document.nodes[withProps.document.rootGroupId] as GroupNode;
+    const keys = root.childIds.map((id) => withProps.document.nodes[id] as KeyNode);
+    expect(keys[0]!.width).toBe("1.5");
+    expect(keys[0]!.legends["top-left"]?.text).toBe("Tab");
+    expect(keys[1]!.x).toBe("1.5");
+  });
+
+  it("imports multi-row KLE raw data with metadata, unquoted keys, trailing comma, fa zeroes, and rotated clusters", () => {
+    const raw = `
+      {name:"Raw Data Board",author:"ai03"},
+      [{c:"#d84a4a",t:"#ffffff",f:4,fa:[0,6]},"!\\n1",{c:"#cccccc",t:"#000000",w:1.5},"Tab"],
+      [{r:15,rx:2,ry:3},"T1","T2"],
+    `;
+    const res = importKleRawData(raw);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.document.name).toBe("Raw Data Board");
+    expect(res.stats.keyCount).toBe(4);
+    expect(res.stats.rotatedGroupCount).toBe(1);
+
+    const root = res.document.nodes[res.document.rootGroupId] as GroupNode;
+    const firstKey = res.document.nodes[root.childIds[0]!] as KeyNode;
+    // fa:[0,6] means slot 0 inherits default f=4 (no override), slot 1 overrides to size 6 (4.75mm)
+    expect(firstKey.legends["top-left"]?.text).toBe("!");
+    expect(firstKey.legends["top-left"]?.fontSize).toBeUndefined();
+    expect(firstKey.legends["bottom-left"]?.text).toBe("1");
+    expect(firstKey.legends["bottom-left"]?.fontSize).toBe("4.75");
+  });
+
+  it("round-trips exportKle rawData output cleanly", () => {
+    const doc = createEmptyDocument("Raw Round-Trip");
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    const k1 = createKeyNode(root.id, { x: "0", y: "0", legends: { "top-left": { text: "A" } } });
+    const k2 = createKeyNode(root.id, { x: "1", y: "0", width: "2", legends: { "top-left": { text: "Enter" } } });
+    doc.nodes[k1.id] = k1;
+    doc.nodes[k2.id] = k2;
+    root.childIds.push(k1.id, k2.id);
+
+    const exported = exportKle(doc);
+    const imported = importKleRawData(exported.rawData);
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    expect(imported.document.name).toBe("Raw Round-Trip");
+    expect(imported.stats.keyCount).toBe(2);
+  });
+
+  it("rejects downloaded KLE JSON wrapped in outer brackets with a helpful error", () => {
+    const downloadedWithMeta = JSON.stringify([{ name: "60%" }, ["Esc", "1"], ["Tab", "Q"]]);
+    const res1 = importKleRawData(downloadedWithMeta);
+    expect(res1.ok).toBe(false);
+    if (!res1.ok) {
+      expect(res1.error).toContain("Import KLE JSON");
+    }
+
+    const downloadedNoMeta = JSON.stringify([["Esc", "1"]]);
+    const res2 = importKleRawData(downloadedNoMeta);
+    expect(res2.ok).toBe(false);
+    if (!res2.ok) {
+      expect(res2.error).toContain("Import KLE JSON");
+    }
+
+    const downloadedEmptyMeta = JSON.stringify([{ name: "Empty" }]);
+    const res3 = importKleRawData(downloadedEmptyMeta);
+    expect(res3.ok).toBe(false);
+    if (!res3.ok) {
+      expect(res3.error).toContain("Import KLE JSON");
+    }
+  });
+
+  it("rejects Keyboard Planner JSON, empty input, metadata-only input, and syntax errors", () => {
+    const kbplan = serializeDocument(createEmptyDocument("Native"));
+    const resNative = importKleRawData(kbplan);
+    expect(resNative.ok).toBe(false);
+    if (!resNative.ok) {
+      expect(resNative.error).toContain("Keyboard Planner");
+    }
+
+    expect(importKleRawData("").ok).toBe(false);
+    expect(importKleRawData("   \n\t  ").ok).toBe(false);
+    expect(importKleRawData('{name:"Only Metadata"}').ok).toBe(false);
+    expect(importKleRawData("[{w:1.5}, unclosed").ok).toBe(false);
   });
 });
 

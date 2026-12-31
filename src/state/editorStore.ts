@@ -57,7 +57,7 @@ import {
   type SelectionAnchor,
 } from "../engine/snapping";
 import { exportKle, type KleExportOptions } from "../exporters/kle";
-import { importKleJson } from "../importers/kle";
+import { importKleJson, importKleRawData, type KleImportResult } from "../importers/kle";
 import { deserializeDocument, serializeDocument } from "../model/serialize";
 import { sanitizeFilename, triggerBlobDownload } from "../render/exportCommon";
 import type {
@@ -111,6 +111,7 @@ export type PendingModal =
       onConfirm: () => void;
     }
   | { type: "import-error"; message: string; looksLikeKle?: boolean; rawText?: string }
+  | { type: "import-kle-raw" }
   | { type: "export-kle" };
 
 export interface ClipboardPayload {
@@ -937,15 +938,7 @@ function createEditorStore() {
     return true;
   };
 
-  const importKleText = (rawText: string) => {
-    const res = importKleJson(rawText);
-    if (!res.ok) {
-      setPendingModal({
-        type: "import-error",
-        message: res.error,
-      });
-      return false;
-    }
+  const finalizeKleImport = (res: Extract<KleImportResult, { ok: true }>) => {
     loadDocumentIntoEditor(res.document, "fit");
     const groupNote =
       res.stats.rotatedGroupCount > 0
@@ -956,7 +949,33 @@ function createEditorStore() {
         ? ` — skipped ${res.stats.ignoredSwitchRotationCount} _rc flag${res.stats.ignoredSwitchRotationCount === 1 ? "" : "s"} (rotate keys directly)`
         : "";
     showToast(`Imported KLE layout: ${res.stats.keyCount} keys${groupNote}${rcNote}`);
+  };
+
+  const importKleText = (rawText: string) => {
+    const res = importKleJson(rawText);
+    if (!res.ok) {
+      setPendingModal({
+        type: "import-error",
+        message: res.error,
+      });
+      return false;
+    }
+    finalizeKleImport(res);
     return true;
+  };
+
+  const openKleRawImportModal = () => {
+    setPendingModal({ type: "import-kle-raw" });
+  };
+
+  const importKleRawText = (rawText: string): { ok: true } | { ok: false; error: string } => {
+    const res = importKleRawData(rawText);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    setPendingModal(null);
+    finalizeKleImport(res);
+    return { ok: true };
   };
 
   const exportJsonText = (): string => serializeDocument(doc());
@@ -1224,6 +1243,8 @@ function createEditorStore() {
     guardUnsavedChanges,
     importJsonText,
     importKleText,
+    openKleRawImportModal,
+    importKleRawText,
     exportJsonText,
     exportJsonToFile,
     openKleExportModal,
