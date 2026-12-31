@@ -185,7 +185,14 @@ export function createRectSwitchGenerator(config: RectSwitchGeneratorConfig): Cu
       const ox = quirkPatch?.offsetXMm ?? config.offsetXMm ?? 0;
       const oy = quirkPatch?.offsetYMm ?? config.offsetYMm ?? 0;
 
-      let polys: Poly2D[] = [rectCutout(w, h, ox, oy)];
+      const swRot = ctx.switchRotationDeg;
+      let polys: Poly2D[] = [rectCutout(w, h, 0, 0)];
+      if (swRot && !swRot.isZero()) {
+        polys = rotatePolys(polys, swRot);
+      }
+      if (!toDec(ox).isZero() || !toDec(oy).isZero()) {
+        polys = translatePolys(polys, ox, oy);
+      }
       if (ctx.autoOriented) {
         polys = rotatePolys(polys, 90);
       }

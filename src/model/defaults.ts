@@ -7,9 +7,15 @@ import {
   SWITCH_CUTOUT_STYLES_BY_SWITCH,
 } from "../plate/catalog";
 import {
+  DEFAULT_PCB_SWITCH_FOOTPRINT,
+  isValidPcbSwitchFootprintForSwitch,
+  PCB_SWITCH_FOOTPRINTS_BY_SWITCH,
+} from "../pcb/catalog";
+import {
   CURRENT_SCHEMA_VERSION,
   TOOL_IDENTIFIER,
   type DecimalStr,
+  type DiodeDirection,
   type EditorPreferences,
   type GridGeometry,
   type GroupNode,
@@ -18,6 +24,7 @@ import {
   type KeytopSettings,
   type LegendFontId,
   type NodeId,
+  type PcbGenSettings,
   type PlateGenPreferences,
   type SecondaryElement,
   type SwitchQuirkId,
@@ -25,10 +32,13 @@ import {
 } from "./schema";
 
 export {
+  DEFAULT_PCB_SWITCH_FOOTPRINT,
   DEFAULT_STABILIZER_TYPE,
   DEFAULT_SWITCH_CUTOUT_STYLE,
+  isValidPcbSwitchFootprintForSwitch,
   isValidStabilizerTypeForSwitch,
   isValidSwitchCutoutStyleForSwitch,
+  PCB_SWITCH_FOOTPRINTS_BY_SWITCH,
   STABILIZER_TYPES_BY_SWITCH,
   SWITCH_CUTOUT_STYLES_BY_SWITCH,
 };
@@ -86,7 +96,41 @@ export const DEFAULT_LEGEND_COLOR = "#1e2430";
 export const DEFAULT_LEGEND_FONT_SIZE: DecimalStr = "3.4";
 export const DEFAULT_LEGEND_FONT: LegendFontId = "google-sans-flex";
 export const DEFAULT_SWITCH_TYPE: SwitchType = "Cherry MX";
+export const DEFAULT_SWITCH_ROTATION: DecimalStr = "0";
 export const DEFAULT_STABILIZER_ROTATION: DecimalStr = "0";
+export const DEFAULT_DIODE_DIRECTION: DiodeDirection = "col2row";
+
+export const DEFAULT_PCB_GEN_SETTINGS: PcbGenSettings = {
+  mcuTemplate: "stm32f072cbt6",
+  usbTemplate: "usb-type-c-31-m-12",
+  diodeFootprint: "sod-123",
+  edgeCutsEnabled: true,
+  edgeCutsPaddingMm: "2",
+  useLocalGroupOrientation: true,
+  deduplicateSwitches: true,
+  deduplicateStabilizers: true,
+};
+
+export function resolvePcbGenSettings(
+  partial?: Partial<PcbGenSettings>,
+): PcbGenSettings {
+  return {
+    mcuTemplate: partial?.mcuTemplate ?? DEFAULT_PCB_GEN_SETTINGS.mcuTemplate,
+    usbTemplate: partial?.usbTemplate ?? DEFAULT_PCB_GEN_SETTINGS.usbTemplate,
+    diodeFootprint: partial?.diodeFootprint ?? DEFAULT_PCB_GEN_SETTINGS.diodeFootprint,
+    edgeCutsEnabled: partial?.edgeCutsEnabled ?? DEFAULT_PCB_GEN_SETTINGS.edgeCutsEnabled,
+    edgeCutsPaddingMm: partial?.edgeCutsPaddingMm ?? DEFAULT_PCB_GEN_SETTINGS.edgeCutsPaddingMm,
+    useLocalGroupOrientation:
+      partial?.useLocalGroupOrientation ?? DEFAULT_PCB_GEN_SETTINGS.useLocalGroupOrientation,
+    deduplicateSwitches:
+      partial?.deduplicateSwitches ?? DEFAULT_PCB_GEN_SETTINGS.deduplicateSwitches,
+    deduplicateStabilizers:
+      partial?.deduplicateStabilizers ?? DEFAULT_PCB_GEN_SETTINGS.deduplicateStabilizers,
+    ...(partial?.diodePlacements
+      ? { diodePlacements: structuredClone(partial.diodePlacements) }
+      : {}),
+  };
+}
 
 export function normalizeSwitchQuirks(
   quirks?: readonly SwitchQuirkId[],
@@ -275,8 +319,11 @@ export function createRootGroup(id: NodeId = "root"): GroupNode {
     ignoreForManufacturing: false,
     switchType: DEFAULT_SWITCH_TYPE,
     switchCutoutStyle: DEFAULT_SWITCH_CUTOUT_STYLE[DEFAULT_SWITCH_TYPE],
+    switchRotation: DEFAULT_SWITCH_ROTATION,
+    pcbFootprintType: DEFAULT_PCB_SWITCH_FOOTPRINT[DEFAULT_SWITCH_TYPE],
     stabilizerType: DEFAULT_STABILIZER_TYPE[DEFAULT_SWITCH_TYPE],
     stabilizerRotation: DEFAULT_STABILIZER_ROTATION,
+    diodeDirection: DEFAULT_DIODE_DIRECTION,
   };
 }
 
@@ -325,8 +372,11 @@ export function createGroupNode(
     ignoreForManufacturing: overrides.ignoreForManufacturing ?? false,
     switchType: overrides.switchType,
     switchCutoutStyle: overrides.switchCutoutStyle,
+    switchRotation: overrides.switchRotation,
+    pcbFootprintType: overrides.pcbFootprintType,
     stabilizerType: overrides.stabilizerType,
     stabilizerRotation: overrides.stabilizerRotation,
+    diodeDirection: overrides.diodeDirection,
   };
 }
 
@@ -359,12 +409,16 @@ export function createKeyNode(
     ignoreForManufacturing: overrides.ignoreForManufacturing ?? false,
     switchType: overrides.switchType,
     switchCutoutStyle: overrides.switchCutoutStyle,
+    switchRotation: overrides.switchRotation,
+    pcbFootprintType: overrides.pcbFootprintType,
     stabilizerType: overrides.stabilizerType,
     stabilizerRotation: overrides.stabilizerRotation,
     ...(overrides.disableAutoOrient ? { disableAutoOrient: true } : {}),
     ...(normalizeSwitchQuirks(overrides.switchQuirks)
       ? { switchQuirks: normalizeSwitchQuirks(overrides.switchQuirks) }
       : {}),
+    ...(overrides.matrixRow !== undefined ? { matrixRow: overrides.matrixRow } : {}),
+    ...(overrides.matrixCol !== undefined ? { matrixCol: overrides.matrixCol } : {}),
   };
 }
 

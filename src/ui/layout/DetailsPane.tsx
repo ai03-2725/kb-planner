@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { clampDecimal, D, normalizeAngleDeg, ONE, toDecimalStr, ZERO } from "../../engine/decimal";
 import { LEGEND_FONT_CATALOG } from "../../fonts/fontStacks";
 import {
+  isValidPcbSwitchFootprintForSwitch,
   isValidStabilizerTypeForSwitch,
   isValidSwitchCutoutStyleForSwitch,
   KEYCAP_INSET_PRESETS,
@@ -15,6 +16,7 @@ import {
   resolveManufacturingAttributes,
 } from "../../model/resolve";
 import {
+  ALL_DIODE_DIRECTIONS,
   ALL_HOMING_TYPES,
   ALL_KEYTOP_SHADINGS,
   ALL_LEGEND_POSITIONS,
@@ -22,6 +24,7 @@ import {
   ALL_SWITCH_TYPES,
   type DecimalStr,
   type DetailsTab,
+  type DiodeDirection,
   type GroupNode,
   type HomingType,
   type KeycapSizeSettings,
@@ -29,6 +32,7 @@ import {
   type KeytopShading,
   type LegendFontId,
   type LegendPosition,
+  type PcbSwitchFootprintId,
   type SceneNode,
   type SecondaryMode,
   type StabilizerTypeId,
@@ -36,6 +40,10 @@ import {
   type SwitchQuirkId,
   type SwitchType,
 } from "../../model/schema";
+import {
+  getDefaultPcbSwitchFootprint,
+  getPcbSwitchFootprintsForSwitch,
+} from "../../pcb/catalog";
 import {
   getDefaultStabilizerType,
   getDefaultSwitchCutoutStyle,
@@ -327,6 +335,40 @@ export function DetailsPane() {
     );
   });
 
+  const switchRotationAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<DecimalStr>(
+      selectedNodes(),
+      (n) => resolveManufacturingAttributes(d, n.id).switchRotation,
+      (n) => n.parentId !== null && n.switchRotation !== undefined,
+    );
+  });
+
+  const pcbFootprintAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<PcbSwitchFootprintId>(
+      selectedNodes(),
+      (n) => resolveManufacturingAttributes(d, n.id).pcbFootprintType,
+      (n) => n.parentId !== null && n.pcbFootprintType !== undefined,
+    );
+  });
+
+  const diodeDirectionAgg = createMemo(() => {
+    const d = editorStore.doc();
+    return aggregateInherited<DiodeDirection>(
+      selectedGroups(),
+      (n) => resolveManufacturingAttributes(d, n.id).diodeDirection,
+      (n) => n.parentId !== null && n.type === "group" && n.diodeDirection !== undefined,
+    );
+  });
+
+  const matrixRowAgg = createMemo(() =>
+    aggregatePlain(selectedKeys(), (n) => (n as KeyNode).matrixRow),
+  );
+  const matrixColAgg = createMemo(() =>
+    aggregatePlain(selectedKeys(), (n) => (n as KeyNode).matrixCol),
+  );
+
   const stabilizerTypeAgg = createMemo(() => {
     const d = editorStore.doc();
     return aggregateInherited<StabilizerTypeId>(
@@ -403,6 +445,12 @@ export function DetailsPane() {
     const st = switchTypeAgg();
     if (st.mixed || !st.value) return [];
     return getSwitchCutoutStylesForSwitch(st.value);
+  });
+
+  const availablePcbFootprints = createMemo(() => {
+    const st = switchTypeAgg();
+    if (st.mixed || !st.value) return [];
+    return getPcbSwitchFootprintsForSwitch(st.value);
   });
 
   const availableStabilizers = createMemo(() => {
@@ -1899,6 +1947,12 @@ export function DetailsPane() {
                             delete n.switchCutoutStyle;
                           }
                           if (
+                            n.pcbFootprintType !== undefined &&
+                            !isValidPcbSwitchFootprintForSwitch(switchType, n.pcbFootprintType)
+                          ) {
+                            delete n.pcbFootprintType;
+                          }
+                          if (
                             n.stabilizerType !== undefined &&
                             !isValidStabilizerTypeForSwitch(switchType, n.stabilizerType)
                           ) {
@@ -1943,6 +1997,84 @@ export function DetailsPane() {
                         mutateSelected((n) => {
                           n.switchCutoutStyle = style;
                         }, "Set switch cutout style")
+                      }
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Manufacturing Switch Rotation"
+                    helpTooltip="Rotates the switch cutout and PCB switch footprint in manufacturing outputs. Does not rotate stabilizers."
+                    inherited={switchRotationAgg().inherited}
+                    canRevert={switchRotationAgg().canRevert}
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.switchRotation;
+                      }, "Reset switch rotation")
+                    }
+                  >
+                    <DecimalInput
+                      class="w-32"
+                      value={switchRotationAgg().value}
+                      mixed={switchRotationAgg().mixed}
+                      inherited={switchRotationAgg().inherited}
+                      suffix="°"
+                      step="90"
+                      onStep={(delta) => {
+                        const d = editorStore.doc();
+                        mutateSelected(
+                          (n) => {
+                            const curr = resolveManufacturingAttributes(d, n.id)
+                              .switchRotation.value;
+                            n.switchRotation = stepAngle(curr, delta);
+                          },
+                          "Step switch rotation",
+                          "step-switch-rotation",
+                        );
+                      }}
+                      onCommit={(val) =>
+                        mutateSelected((n) => {
+                          n.switchRotation = toDecimalStr(normalizeAngleDeg(D(val)));
+                        }, "Set switch rotation")
+                      }
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="PCB Footprint"
+                    inherited={pcbFootprintAgg().inherited}
+                    canRevert={pcbFootprintAgg().canRevert}
+                    disabled={switchTypeAgg().mixed || availablePcbFootprints().length === 0}
+                    disabledReason="Select items sharing the same switch type to configure PCB footprint"
+                    onRevert={() =>
+                      mutateSelected((n) => {
+                        if (n.parentId !== null) delete n.pcbFootprintType;
+                      }, "Reset PCB footprint")
+                    }
+                  >
+                    <RichSelect<PcbSwitchFootprintId>
+                      class="w-52"
+                      preferredDirection="up"
+                      value={pcbFootprintAgg().value}
+                      mixed={pcbFootprintAgg().mixed}
+                      inherited={pcbFootprintAgg().inherited}
+                      disabled={switchTypeAgg().mixed || availablePcbFootprints().length === 0}
+                      disabledReason="Select items sharing the same switch type"
+                      options={availablePcbFootprints().map((fp) => ({
+                        value: fp.id,
+                        label: fp.label,
+                        description: fp.description,
+                        badge:
+                          switchTypeAgg().value &&
+                          getDefaultPcbSwitchFootprint(switchTypeAgg().value!) === fp.id
+                            ? "Default"
+                            : fp.flipToBottom
+                              ? "Hotswap"
+                              : undefined,
+                      }))}
+                      onChange={(fpId) =>
+                        mutateSelected((n) => {
+                          n.pcbFootprintType = fpId;
+                        }, "Set PCB footprint")
                       }
                     />
                   </FieldWrapper>
@@ -2101,6 +2233,109 @@ export function DetailsPane() {
                       By default, keys taller than wide rotate switch &amp; stabilizer cutouts by 90°.
                     </span>
                   </div>
+                </div>
+              </div>
+
+              {/* Matrix & PCB Wiring */}
+              <div class="flex flex-col gap-2 border-l border-border pl-4">
+                <span class="text-[11px] font-semibold text-text">PCB Matrix</span>
+                <div class="flex flex-wrap items-start gap-3">
+                  <Show when={groupsOnly()}>
+                    <FieldWrapper
+                      label="Diode Direction"
+                      inherited={diodeDirectionAgg().inherited}
+                      canRevert={diodeDirectionAgg().canRevert}
+                      onRevert={() =>
+                        mutateSelected((n) => {
+                          if (n.type === "group" && n.parentId !== null) delete n.diodeDirection;
+                        }, "Reset diode direction")
+                      }
+                    >
+                      <Select<DiodeDirection>
+                        class="w-44"
+                        value={diodeDirectionAgg().value}
+                        mixed={diodeDirectionAgg().mixed}
+                        inherited={diodeDirectionAgg().inherited}
+                        options={ALL_DIODE_DIRECTIONS.map((dir) => ({
+                          value: dir,
+                          label: dir === "col2row" ? "COL2ROW (Default)" : "ROW2COL",
+                        }))}
+                        onChange={(dir) =>
+                          mutateSelected((n) => {
+                            if (n.type === "group") n.diodeDirection = dir;
+                          }, "Set diode direction")
+                        }
+                      />
+                    </FieldWrapper>
+                  </Show>
+                  <Show when={hasKeys()}>
+                    <FieldWrapper
+                      label="Row"
+                      disabled={!keysOnly()}
+                      disabledReason={MIXED_SELECTION_TOOLTIP}
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        disabled={!keysOnly()}
+                        placeholder={matrixRowAgg().mixed ? "Mixed" : "—"}
+                        value={
+                          matrixRowAgg().mixed || matrixRowAgg().value === undefined
+                            ? ""
+                            : String(matrixRowAgg().value)
+                        }
+                        onChange={(e) => {
+                          const raw = e.currentTarget.value.trim();
+                          if (raw === "") {
+                            mutateSelected((n) => {
+                              if (n.type === "key") delete n.matrixRow;
+                            }, "Clear matrix row");
+                            return;
+                          }
+                          const parsed = Number.parseInt(raw, 10);
+                          if (!Number.isInteger(parsed) || parsed < 0) return;
+                          mutateSelected((n) => {
+                            if (n.type === "key") n.matrixRow = parsed;
+                          }, "Set matrix row");
+                        }}
+                        class="h-[26px] w-16 rounded-[4px] border border-border bg-input px-2 text-xs text-text focus:border-selection focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                    </FieldWrapper>
+                    <FieldWrapper
+                      label="Col"
+                      disabled={!keysOnly()}
+                      disabledReason={MIXED_SELECTION_TOOLTIP}
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        disabled={!keysOnly()}
+                        placeholder={matrixColAgg().mixed ? "Mixed" : "—"}
+                        value={
+                          matrixColAgg().mixed || matrixColAgg().value === undefined
+                            ? ""
+                            : String(matrixColAgg().value)
+                        }
+                        onChange={(e) => {
+                          const raw = e.currentTarget.value.trim();
+                          if (raw === "") {
+                            mutateSelected((n) => {
+                              if (n.type === "key") delete n.matrixCol;
+                            }, "Clear matrix column");
+                            return;
+                          }
+                          const parsed = Number.parseInt(raw, 10);
+                          if (!Number.isInteger(parsed) || parsed < 0) return;
+                          mutateSelected((n) => {
+                            if (n.type === "key") n.matrixCol = parsed;
+                          }, "Set matrix column");
+                        }}
+                        class="h-[26px] w-16 rounded-[4px] border border-border bg-input px-2 text-xs text-text focus:border-selection focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                    </FieldWrapper>
+                  </Show>
                 </div>
               </div>
 

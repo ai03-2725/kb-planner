@@ -175,6 +175,7 @@ export async function buildPlateGeometry(
     const effectiveWidthU = autoOriented ? heightU : widthU;
     const effectiveHeightU = autoOriented ? widthU : heightU;
 
+    const switchRelRotDeg = D(attrs.switchRotation.value);
     const stabRelRotDeg = D(attrs.stabilizerRotation.value);
     const ctx: CutoutGeneratorContext = {
       widthU,
@@ -182,6 +183,7 @@ export async function buildPlateGeometry(
       effectiveWidthU,
       effectiveHeightU,
       autoOriented,
+      switchRotationDeg: switchRelRotDeg,
       stabilizerRotationDeg: stabRelRotDeg,
       pitchXMm,
       pitchYMm,

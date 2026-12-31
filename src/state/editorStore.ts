@@ -67,6 +67,7 @@ import type {
   KeyboardDocument,
   KeyNode,
   NodeId,
+  PcbGenSettings,
   PlateGenPreferences,
   SceneNode,
   SnapSettings,
@@ -74,7 +75,14 @@ import type {
 import type { Point2D, Rect2D } from "../render/types";
 import { clampZoomSensitivity } from "./zoom";
 
-export type GlobalTab = "editor" | "plate-gen" | "print" | "image-export" | "about";
+export type GlobalTab =
+  | "editor"
+  | "wiring"
+  | "plate-gen"
+  | "pcb-gen"
+  | "print"
+  | "image-export"
+  | "about";
 
 export interface CameraState {
   panX: number;
@@ -801,6 +809,8 @@ function createEditorStore() {
         const copy = structuredClone(orig);
         copy.id = createNodeId("key");
         copy.parentId = newParentId;
+        delete copy.matrixRow;
+        delete copy.matrixCol;
         if (isTop) {
           copy.x = D(copy.x).plus(step).toString();
           copy.y = D(copy.y).plus(step).toString();
@@ -832,6 +842,20 @@ function createEditorStore() {
 
     commitDoc(nextDoc, "Paste");
     selectNodes(pastedIds);
+  };
+
+  const updatePcbGenSettings = (
+    patch: Partial<PcbGenSettings>,
+    label = "Update PCB settings",
+    coalesceKey?: string,
+  ) => {
+    mutateDocument(
+      (draft) => {
+        draft.pcbGen = { ...(draft.pcbGen ?? {}), ...patch };
+      },
+      label,
+      coalesceKey,
+    );
   };
 
   const duplicateSelected = () => {
@@ -1195,6 +1219,7 @@ function createEditorStore() {
     pasteClipboard,
     duplicateSelected,
     mutateDocument,
+    updatePcbGenSettings,
     hasUnsavedChanges,
     guardUnsavedChanges,
     importJsonText,

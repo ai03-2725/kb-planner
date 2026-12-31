@@ -12,6 +12,14 @@ export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
 
   // Reference Specifications & Footprints
   {
+    name: "ai03-2725/MX_V2i.pretty",
+    category: "Reference",
+    license: "MIT",
+    author: "Copyright (c) ai03 Design Studio",
+    url: "https://github.com/ai03-2725/MX_V2i.pretty",
+    notes: "Modular KiCad 10 keyswitch and stabilizer footprint library bundled for PCB starter project generation.",
+  },
+  {
     name: "keebio/Keebio-Parts.pretty",
     category: "Reference",
     license: "MIT",
@@ -99,6 +107,15 @@ export const THIRD_PARTY_LICENSES: readonly ThirdPartyPackageLicense[] = [
     author: "Angus Johnson / Countertype (TypeScript port of Clipper2)",
     url: "https://github.com/countertype/clipper2-ts",
     notes: "Lazy-loaded 2D polygon boolean union and kerf offsetting for plate generation.",
+  },
+  {
+    name: "fflate",
+    version: "0.8.4",
+    category: "Library",
+    license: "MIT",
+    author: "Arjun Barrett",
+    url: "https://github.com/101arrowz/fflate",
+    notes: "Lazy-loaded zlib deflate and ZIP archive packaging for KiCad 10 PCB starter project export.",
   },
   {
     name: "Tailwind CSS",

@@ -60,19 +60,23 @@ export const ALL_SWITCH_QUIRKS = SWITCH_QUIRK_CATALOG.map((q) => q.id) as readon
 
 const mxStandardSwitchGenerator: CutoutGenerator = {
   generate(ctx) {
+    const swRot = ctx.switchRotationDeg;
+    const baseSquare = () => {
+      const sq = [rectCutout("14", "14", 0, 0)];
+      return swRot && !swRot.isZero() ? rotatePolys(sq, swRot) : sq;
+    };
+
     // Cherry MX Big-Ass Enter quirk: dual upright 14×14mm switches at the 1.5U pipe and 2.25U enter centers
     const bae = detectBigAssEnterLayout(ctx);
     if (bae) {
       return [
-        rectCutout(
-          "14",
-          "14",
+        ...translatePolys(
+          baseSquare(),
           bae.topSwitchOffsetU.x.times(ctx.pitchXMm),
           bae.topSwitchOffsetU.y.times(ctx.pitchYMm),
         ),
-        rectCutout(
-          "14",
-          "14",
+        ...translatePolys(
+          baseSquare(),
           bae.bottomSwitchOffsetU.x.times(ctx.pitchXMm),
           bae.bottomSwitchOffsetU.y.times(ctx.pitchYMm),
         ),
@@ -87,7 +91,10 @@ const mxStandardSwitchGenerator: CutoutGenerator = {
         ? "9.525"
         : 0;
 
-    const polys = [rectCutout("14", "14", offsetXMm, 0)];
+    let polys = baseSquare();
+    if (offsetXMm !== 0) {
+      polys = translatePolys(polys, offsetXMm, 0);
+    }
     return ctx.autoOriented ? rotatePolys(polys, 90) : polys;
   },
 };
@@ -120,16 +127,21 @@ const omronB3GsSwitchGenerator = createRectSwitchGenerator({
  */
 const hiTek725SwitchGenerator: CutoutGenerator = {
   generate(ctx) {
+    const swRot = ctx.switchRotationDeg;
     const bae = detectBigAssEnterLayout(ctx);
     if (bae) {
-      const rotated = rotatePolys([createHiTek725SwitchPolygon()], -90);
+      const totalRot = swRot && !swRot.isZero() ? swRot.minus(90) : -90;
+      const rotated = rotatePolys([createHiTek725SwitchPolygon()], totalRot);
       return translatePolys(
         rotated,
         bae.columnCenterOffsetU.x.times(ctx.pitchXMm).plus("-4.5125"),
         bae.columnCenterOffsetU.y.times(ctx.pitchYMm).plus("-0.25"),
       );
     }
-    const polys = [createHiTek725SwitchPolygon()];
+    let polys = [createHiTek725SwitchPolygon()];
+    if (swRot && !swRot.isZero()) {
+      polys = rotatePolys(polys, swRot);
+    }
     return ctx.autoOriented ? rotatePolys(polys, 90) : polys;
   },
 };

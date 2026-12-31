@@ -25,6 +25,7 @@ import {
   createKeyNode,
   createNodeId,
   DEFAULT_SWITCH_TYPE,
+  isValidPcbSwitchFootprintForSwitch,
   isValidStabilizerTypeForSwitch,
   isValidSwitchCutoutStyleForSwitch,
 } from "../model/defaults";
@@ -1204,6 +1205,20 @@ function propagateGroupModifiersToChild(
     child.switchCutoutStyle = group.switchCutoutStyle;
   }
 
+  // 10b. Switch rotation
+  if (group.switchRotation !== undefined && child.switchRotation === undefined) {
+    child.switchRotation = group.switchRotation;
+  }
+
+  // 10c. PCB switch footprint (only if compatible with child's resolved switch type)
+  if (
+    group.pcbFootprintType !== undefined &&
+    child.pcbFootprintType === undefined &&
+    isValidPcbSwitchFootprintForSwitch(resolvedSwitch, group.pcbFootprintType)
+  ) {
+    child.pcbFootprintType = group.pcbFootprintType;
+  }
+
   // 11. Stabilizer type (only if compatible with child's resolved switch type)
   if (
     group.stabilizerType !== undefined &&
@@ -1216,6 +1231,15 @@ function propagateGroupModifiersToChild(
   // 12. Stabilizer rotation
   if (group.stabilizerRotation !== undefined && child.stabilizerRotation === undefined) {
     child.stabilizerRotation = group.stabilizerRotation;
+  }
+
+  // 12b. Diode direction (group-level setting propagated onto child subgroups)
+  if (
+    child.type === "group" &&
+    group.diodeDirection !== undefined &&
+    child.diodeDirection === undefined
+  ) {
+    child.diodeDirection = group.diodeDirection;
   }
 
   // 13. Ignore for manufacturing (OR-inherited boolean from non-root groups)
@@ -1405,6 +1429,8 @@ export function duplicateNodes(
       const copy = structuredClone(orig);
       copy.id = createNodeId("key");
       copy.parentId = newParentId;
+      delete copy.matrixRow;
+      delete copy.matrixCol;
       if (applyOffset) {
         copy.x = toDecimalStr(D(copy.x).plus(dx));
         copy.y = toDecimalStr(D(copy.y).plus(dy));
@@ -1483,6 +1509,9 @@ export function mirrorNodes(
     lineMm: PrecDecimalValue,
   ) => {
     key.rotation = toDecimalStr(normalizeAngleDeg(D(key.rotation).neg()));
+    if (key.switchRotation !== undefined) {
+      key.switchRotation = reflectStabilizerAngle(key.switchRotation);
+    }
     if (key.stabilizerRotation !== undefined) {
       key.stabilizerRotation = reflectStabilizerAngle(key.stabilizerRotation);
     }
@@ -1524,6 +1553,9 @@ export function mirrorNodes(
     const gpy = D(grpGeom.pitchY);
 
     grp.rotationAngle = toDecimalStr(normalizeAngleDeg(D(grp.rotationAngle).neg()));
+    if (grp.switchRotation !== undefined) {
+      grp.switchRotation = reflectStabilizerAngle(grp.switchRotation);
+    }
     if (grp.stabilizerRotation !== undefined) {
       grp.stabilizerRotation = reflectStabilizerAngle(grp.stabilizerRotation);
     }

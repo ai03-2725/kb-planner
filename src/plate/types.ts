@@ -26,6 +26,8 @@ export interface CutoutGeneratorContext {
   effectiveHeightU: PrecDecimalValue;
   /** True when `!disableAutoOrient && heightU > widthU` (compared in unit space). */
   autoOriented: boolean;
+  /** Per-key/inherited switch rotation relative to the key (applied after auto-orient), in degrees CW. */
+  switchRotationDeg?: PrecDecimalValue;
   /** Per-key/inherited stabilizer rotation relative to the key, in degrees CW. */
   stabilizerRotationDeg?: PrecDecimalValue;
   pitchXMm: PrecDecimalValue;

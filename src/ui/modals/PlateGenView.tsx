@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { D, normalizeAngleDeg, toDecimalStr } from "../../engine/decimal";
 import {
   DEFAULT_CANVAS_COLOR,
+  isValidPcbSwitchFootprintForSwitch,
   isValidStabilizerTypeForSwitch,
   isValidSwitchCutoutStyleForSwitch,
   normalizeSwitchQuirks,
@@ -946,6 +947,12 @@ export function PlateGenView() {
                           delete k.switchCutoutStyle;
                         }
                         if (
+                          k.pcbFootprintType !== undefined &&
+                          !isValidPcbSwitchFootprintForSwitch(switchType, k.pcbFootprintType)
+                        ) {
+                          delete k.pcbFootprintType;
+                        }
+                        if (
                           k.stabilizerType !== undefined &&
                           !isValidStabilizerTypeForSwitch(switchType, k.stabilizerType)
                         ) {
@@ -956,36 +963,70 @@ export function PlateGenView() {
                   />
                 </FieldWrapper>
 
-                <FieldWrapper
-                  label="Switch Cutout Style"
-                  inherited={kd().attrs.switchCutoutStyle.inheritedFrom !== null}
-                  canRevert={kd().key.switchCutoutStyle !== undefined}
-                  onRevert={() =>
-                    mutateEditingKey((k) => {
-                      delete k.switchCutoutStyle;
-                    }, "Reset key switch cutout style")
-                  }
-                >
-                  <RichSelect<SwitchCutoutStyleId>
-                    class="w-full"
-                    value={kd().attrs.switchCutoutStyle.value}
+                <div class="grid grid-cols-[1fr_92px] gap-2">
+                  <FieldWrapper
+                    label="Switch Cutout Style"
                     inherited={kd().attrs.switchCutoutStyle.inheritedFrom !== null}
-                    options={kd().cutoutStyles.map((s) => ({
-                      value: s.id,
-                      label: s.label,
-                      description: s.description,
-                      badge:
-                        getDefaultSwitchCutoutStyle(kd().attrs.switchType.value) === s.id
-                          ? "Default"
-                          : undefined,
-                    }))}
-                    onChange={(style) =>
+                    canRevert={kd().key.switchCutoutStyle !== undefined}
+                    onRevert={() =>
                       mutateEditingKey((k) => {
-                        k.switchCutoutStyle = style;
-                      }, "Set key switch cutout style")
+                        delete k.switchCutoutStyle;
+                      }, "Reset key switch cutout style")
                     }
-                  />
-                </FieldWrapper>
+                  >
+                    <RichSelect<SwitchCutoutStyleId>
+                      class="w-full"
+                      value={kd().attrs.switchCutoutStyle.value}
+                      inherited={kd().attrs.switchCutoutStyle.inheritedFrom !== null}
+                      options={kd().cutoutStyles.map((s) => ({
+                        value: s.id,
+                        label: s.label,
+                        description: s.description,
+                        badge:
+                          getDefaultSwitchCutoutStyle(kd().attrs.switchType.value) === s.id
+                            ? "Default"
+                            : undefined,
+                      }))}
+                      onChange={(style) =>
+                        mutateEditingKey((k) => {
+                          k.switchCutoutStyle = style;
+                        }, "Set key switch cutout style")
+                      }
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    label="Switch Rot."
+                    inherited={kd().attrs.switchRotation.inheritedFrom !== null}
+                    canRevert={kd().key.switchRotation !== undefined}
+                    onRevert={() =>
+                      mutateEditingKey((k) => {
+                        delete k.switchRotation;
+                      }, "Reset key switch rotation")
+                    }
+                  >
+                    <DecimalInput
+                      value={kd().attrs.switchRotation.value}
+                      inherited={kd().attrs.switchRotation.inheritedFrom !== null}
+                      suffix="°"
+                      step="90"
+                      onStep={(delta) =>
+                        mutateEditingKey((k) => {
+                          const curr = resolveKeyAttributes(editorStore.doc(), k.id)
+                            .switchRotation.value;
+                          k.switchRotation = toDecimalStr(
+                            normalizeAngleDeg(D(curr).plus(D(delta))),
+                          );
+                        }, "Step key switch rotation")
+                      }
+                      onCommit={(val) =>
+                        mutateEditingKey((k) => {
+                          k.switchRotation = toDecimalStr(normalizeAngleDeg(D(val)));
+                        }, "Set key switch rotation")
+                      }
+                    />
+                  </FieldWrapper>
+                </div>
 
                 <div class="grid grid-cols-[1fr_92px] gap-2">
                   <FieldWrapper

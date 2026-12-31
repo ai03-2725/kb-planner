@@ -311,10 +311,6 @@ export function importKleJson(rawText: string): KleImportResult {
         const keycapColor = normalizeHex(curColor);
         const normDefaultText = normalizeHex(defaultTextColor);
 
-        if (indepSwitchAngle !== null && !indepSwitchAngle.isZero()) {
-          ignoredSwitchRotationCount += 1;
-        }
-
         const keyNode = createKeyNode(targetGroup.id, {
           x: toDecimalStr(keyX),
           y: toDecimalStr(keyY),
@@ -342,6 +338,9 @@ export function importKleJson(rawText: string): KleImportResult {
           homing: nub ? "bar" : "none",
           ignoreCollisions: decal,
           ignoreForManufacturing: decal,
+          ...(indepSwitchAngle !== null && !indepSwitchAngle.isZero()
+            ? { switchRotation: toDecimalStr(normalizeAngleDeg(indepSwitchAngle)) }
+            : {}),
           ...(stabAngle !== null && !stabAngle.isZero()
             ? { stabilizerRotation: toDecimalStr(normalizeAngleDeg(stabAngle)) }
             : {}),

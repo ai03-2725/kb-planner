@@ -7,7 +7,9 @@ import boundingBoxSvg from "@phosphor-icons/core/assets/regular/bounding-box.svg
 import caretDownSvg from "@phosphor-icons/core/assets/regular/caret-down.svg?raw";
 import caretRightSvg from "@phosphor-icons/core/assets/regular/caret-right.svg?raw";
 import checkSvg from "@phosphor-icons/core/assets/regular/check.svg?raw";
+import circuitrySvg from "@phosphor-icons/core/assets/regular/circuitry.svg?raw";
 import copySimpleSvg from "@phosphor-icons/core/assets/regular/copy-simple.svg?raw";
+import cpuSvg from "@phosphor-icons/core/assets/regular/cpu.svg?raw";
 import cubeFocusSvg from "@phosphor-icons/core/assets/regular/cube-focus.svg?raw";
 import cursorClickSvg from "@phosphor-icons/core/assets/regular/cursor-click.svg?raw";
 import downloadSimpleSvg from "@phosphor-icons/core/assets/regular/download-simple.svg?raw";
@@ -20,8 +22,10 @@ import infoSvg from "@phosphor-icons/core/assets/regular/info.svg?raw";
 import keyboardSvg from "@phosphor-icons/core/assets/regular/keyboard.svg?raw";
 import lockOpenSvg from "@phosphor-icons/core/assets/regular/lock-open.svg?raw";
 import lockSvg from "@phosphor-icons/core/assets/regular/lock.svg?raw";
+import magicWandSvg from "@phosphor-icons/core/assets/regular/magic-wand.svg?raw";
 import magnifyingGlassSvg from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
 import moonSvg from "@phosphor-icons/core/assets/regular/moon.svg?raw";
+import plugSvg from "@phosphor-icons/core/assets/regular/plug.svg?raw";
 import plusSquareSvg from "@phosphor-icons/core/assets/regular/plus-square.svg?raw";
 import plusSvg from "@phosphor-icons/core/assets/regular/plus.svg?raw";
 import printerSvg from "@phosphor-icons/core/assets/regular/printer.svg?raw";
@@ -47,7 +51,9 @@ const PHOSPHOR_ICONS = {
   "caret-down": caretDownSvg,
   "caret-right": caretRightSvg,
   check: checkSvg,
+  circuitry: circuitrySvg,
   "copy-simple": copySimpleSvg,
+  cpu: cpuSvg,
   "cube-focus": cubeFocusSvg,
   "cursor-click": cursorClickSvg,
   "download-simple": downloadSimpleSvg,
@@ -60,8 +66,10 @@ const PHOSPHOR_ICONS = {
   keyboard: keyboardSvg,
   lock: lockSvg,
   "lock-open": lockOpenSvg,
+  "magic-wand": magicWandSvg,
   "magnifying-glass": magnifyingGlassSvg,
   moon: moonSvg,
+  plug: plugSvg,
   plus: plusSvg,
   "plus-square": plusSquareSvg,
   printer: printerSvg,

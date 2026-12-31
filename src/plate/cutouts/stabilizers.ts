@@ -42,7 +42,7 @@ function getAlpsAt101HalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue
   return null;
 }
 
-function getChocV1HalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
+export function getChocV1HalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
   if (keySizeU.gte("6.25")) return D("38");
   if (keySizeU.gte(2)) return D("12");
   return null;
@@ -98,6 +98,13 @@ export const stabilizerChocV1Generator: CutoutGenerator = {
     return polys;
   },
 };
+
+export const CHOC_V2_PCB_STAB_HALF_SPACING_MM = "11.90435" as const;
+
+export function getChocV2PcbHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
+  if (keySizeU.lt(2) || keySizeU.gte(3)) return null;
+  return D(CHOC_V2_PCB_STAB_HALF_SPACING_MM);
+}
 
 /**
  * Kailh Choc V2 (CPG135301) PCB-Mounted stabilizer cutout (2U spec only: `2U <= size < 3U`).
@@ -165,7 +172,7 @@ export const stabilizerChocV2PcbMountGenerator: CutoutGenerator = {
   },
 };
 
-function getChocV2PlateVariantAHalfSpacingMm(
+export function getChocV2PlateVariantAHalfSpacingMm(
   keySizeU: PrecDecimalValue,
 ): PrecDecimalValue | null {
   if (keySizeU.gte("6.25")) return D("50");
@@ -230,7 +237,7 @@ export const stabilizerChocV2PlateVariantAGenerator: CutoutGenerator = {
   },
 };
 
-function getChocV2PlateVariantBHalfSpacingMm(
+export function getChocV2PlateVariantBHalfSpacingMm(
   keySizeU: PrecDecimalValue,
 ): PrecDecimalValue | null {
   if (keySizeU.gte("6.25")) return D("50");
@@ -299,7 +306,7 @@ export const stabilizerChocV2PlateVariantBGenerator: CutoutGenerator = {
   },
 };
 
-function getGateronLpHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
+export function getGateronLpHalfSpacingMm(keySizeU: PrecDecimalValue): PrecDecimalValue | null {
   if (keySizeU.gte("6.25")) return D("50");
   if (keySizeU.gte(2)) return D("12");
   return null;

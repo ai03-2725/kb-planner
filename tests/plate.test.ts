@@ -3,6 +3,7 @@ import { D } from "../src/engine/decimal";
 import {
   addGroupToGroup,
   addKeyToGroup,
+  duplicateNodes,
   mirrorNodes,
   ungroupGroup,
 } from "../src/engine/operations";
@@ -150,12 +151,96 @@ describe("Plate manufacturing schema, inheritance & operations", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
-    expect(res.stats.ignoredSwitchRotationCount).toBe(1);
+    expect(res.stats.ignoredSwitchRotationCount).toBe(0);
     const root = res.document.nodes[res.document.rootGroupId] as GroupNode;
     const key = res.document.nodes[root.childIds[0]!] as KeyNode;
+    expect(key.switchRotation).toBe("90");
     expect(key.stabilizerRotation).toBe("180");
     expect(key.disableAutoOrient).toBe(true);
     expect(key.switchQuirks).toEqual(["mx-6u-offcenter"]);
+  });
+
+  it("round-trips PCB manufacturing fields, guards pcbFootprintType, rotates switch only, and clears matrix on duplicate", async () => {
+    let doc = createEmptyDocument("PCB Schema Test");
+    const root = doc.nodes[doc.rootGroupId] as GroupNode;
+    root.pcbFootprintType = "mx-hotswap";
+    root.diodeDirection = "row2col";
+    doc.pcbGen = {
+      mcuTemplate: "rp2040",
+      usbTemplate: "usb-udb",
+      diodeFootprint: "do-35",
+      edgeCutsEnabled: true,
+      edgeCutsPaddingMm: "3",
+      diodePlacements: {
+        "mx-hotswap": {
+          offsetXMm: "8.5",
+          offsetYMm: "2",
+          rotationDeg: "90",
+          side: "B.Cu",
+        },
+      },
+    };
+
+    const alpsGrp = addGroupToGroup(doc, doc.rootGroupId, "Alps", {
+      switchType: "Alps SKCM/L",
+    });
+    doc = alpsGrp.doc;
+    const kRes = addKeyToGroup(doc, alpsGrp.groupId, {
+      x: "0",
+      y: "0",
+      width: "2",
+      height: "1",
+      switchRotation: "90",
+      matrixRow: 1,
+      matrixCol: 3,
+    });
+    doc = kRes.doc;
+
+    const round = deserializeDocument(serializeDocument(doc));
+    expect(round.ok).toBe(true);
+    if (!round.ok) return;
+
+    expect(round.document.pcbGen?.mcuTemplate).toBe("rp2040");
+    expect(round.document.pcbGen?.usbTemplate).toBe("usb-udb");
+    expect(round.document.pcbGen?.diodePlacements?.["mx-hotswap"]?.offsetXMm).toBe("8.5");
+
+    const attrs = resolveKeyAttributes(round.document, kRes.keyId);
+    // Alps switch rejects inherited Cherry MX mx-hotswap footprint and falls back to alps-skcm
+    expect(attrs.pcbFootprintType.value).toBe("alps-skcm");
+    expect(attrs.diodeDirection.value).toBe("row2col");
+    expect(attrs.switchRotation.value).toBe("90");
+
+    // Plate generator rotates ONLY the Alps 15.5×12.8 switch cutout to 12.8×15.5 while keeping stabs horizontal
+    const plate = await buildPlateGeometry(round.document, null, {
+      targetGroupId: alpsGrp.groupId,
+      outlineMode: "none",
+      outlinePaddingMm: 0,
+      concaveFilletMm: 0,
+      convexFilletMm: 0,
+      kerfMm: 0,
+      combineCutouts: false,
+      useLocalGroupOrientation: true,
+    });
+    const swCutout = plate.cutouts.find((c) => c.category === "switch")!;
+    const stabCutouts = plate.cutouts.filter((c) => c.category === "stabilizer");
+    expect(swCutout.aabb.maxX - swCutout.aabb.minX).toBeCloseTo(12.8, 3);
+    expect(swCutout.aabb.maxY - swCutout.aabb.minY).toBeCloseTo(15.5, 3);
+    expect(stabCutouts.length).toBe(2);
+    // Stabilizers remain spaced along X (±14 mm for Alps AEK 2U)
+    const stabSpanX =
+      Math.max(...stabCutouts.map((c) => (c.aabb.minX + c.aabb.maxX) / 2)) -
+      Math.min(...stabCutouts.map((c) => (c.aabb.minX + c.aabb.maxX) / 2));
+    expect(stabSpanX).toBeCloseTo(28, 3);
+
+    // Mirror reflects switchRotation, duplicate clears matrixRow/matrixCol
+    const mirrored = mirrorNodes(round.document, alpsGrp.groupId, [kRes.keyId], "horizontal");
+    expect((mirrored.nodes[kRes.keyId] as KeyNode).switchRotation).toBe("-90");
+
+    const duped = duplicateNodes(round.document, [kRes.keyId], "1", "0");
+    const dupKey = duped.doc.nodes[duped.duplicatedIds[0]!] as KeyNode;
+    expect(dupKey.matrixRow).toBeUndefined();
+    expect(dupKey.matrixCol).toBeUndefined();
+    expect(dupKey.switchRotation).toBe("90");
   });
 });
 

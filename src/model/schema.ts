@@ -14,20 +14,48 @@ import {
   type SwitchCutoutStyleId,
   type SwitchQuirkId,
 } from "../plate/catalog";
+import {
+  ALL_DIODE_DIRECTIONS,
+  ALL_DIODE_FOOTPRINTS,
+  ALL_MCU_TEMPLATES,
+  ALL_PCB_SIDES,
+  ALL_PCB_SWITCH_FOOTPRINTS,
+  ALL_USB_TEMPLATES,
+  type DiodeDirection,
+  type DiodeFootprintId,
+  type DiodePlacementSpec,
+  type McuTemplateId,
+  type PcbSide,
+  type PcbSwitchFootprintId,
+  type UsbTemplateId,
+} from "../pcb/catalog";
 
 export {
+  ALL_DIODE_DIRECTIONS,
+  ALL_DIODE_FOOTPRINTS,
+  ALL_MCU_TEMPLATES,
+  ALL_PCB_SIDES,
+  ALL_PCB_SWITCH_FOOTPRINTS,
   ALL_SECONDARY_MODES,
   ALL_STABILIZER_TYPES,
   ALL_SWITCH_CUTOUT_STYLES,
   ALL_SWITCH_QUIRKS,
   ALL_SWITCH_TYPES,
+  ALL_USB_TEMPLATES,
   type DecimalStr,
+  type DiodeDirection,
+  type DiodeFootprintId,
+  type DiodePlacementSpec,
+  type McuTemplateId,
+  type PcbSide,
+  type PcbSwitchFootprintId,
   type SecondaryElement,
   type SecondaryMode,
   type StabilizerTypeId,
   type SwitchCutoutStyleId,
   type SwitchQuirkId,
   type SwitchType,
+  type UsbTemplateId,
 };
 
 export const TOOL_IDENTIFIER = "ai03-kb-planner" as const;
@@ -55,6 +83,18 @@ export type PlateOutlineMode = (typeof ALL_PLATE_OUTLINE_MODES)[number];
 
 export const ALL_DXF_LAYER_MODES = ["merged", "separated"] as const;
 export type DxfLayerMode = (typeof ALL_DXF_LAYER_MODES)[number];
+
+export interface PcbGenSettings {
+  mcuTemplate: McuTemplateId;
+  usbTemplate: UsbTemplateId;
+  diodeFootprint: DiodeFootprintId;
+  edgeCutsEnabled: boolean;
+  edgeCutsPaddingMm: DecimalStr;
+  useLocalGroupOrientation: boolean;
+  deduplicateSwitches: boolean;
+  deduplicateStabilizers: boolean;
+  diodePlacements?: Partial<Record<PcbSwitchFootprintId, DiodePlacementSpec>>;
+}
 
 export interface PlateGenPreferences {
   outlineMode: PlateOutlineMode;
@@ -162,8 +202,11 @@ export interface GroupNode {
   ignoreForManufacturing: boolean;
   switchType?: SwitchType;
   switchCutoutStyle?: SwitchCutoutStyleId;
+  switchRotation?: DecimalStr;
+  pcbFootprintType?: PcbSwitchFootprintId;
   stabilizerType?: StabilizerTypeId;
   stabilizerRotation?: DecimalStr;
+  diodeDirection?: DiodeDirection;
 }
 
 export interface KeyNode {
@@ -195,10 +238,14 @@ export interface KeyNode {
   ignoreForManufacturing: boolean;
   switchType?: SwitchType;
   switchCutoutStyle?: SwitchCutoutStyleId;
+  switchRotation?: DecimalStr;
+  pcbFootprintType?: PcbSwitchFootprintId;
   stabilizerType?: StabilizerTypeId;
   stabilizerRotation?: DecimalStr;
   disableAutoOrient?: boolean;
   switchQuirks?: SwitchQuirkId[];
+  matrixRow?: number;
+  matrixCol?: number;
 }
 
 export type SceneNode = GroupNode | KeyNode;
@@ -208,6 +255,7 @@ export interface KeyboardDocument {
   schemaVersion: typeof CURRENT_SCHEMA_VERSION;
   name: string;
   canvasColor?: string;
+  pcbGen?: Partial<PcbGenSettings>;
   rootGroupId: NodeId;
   nodes: Record<NodeId, SceneNode>;
 }

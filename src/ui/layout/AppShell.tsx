@@ -1,17 +1,32 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, lazy, Loading, Show } from "solid-js";
 import { editorStore, type GlobalTab } from "../../state/editorStore";
 import { registerGlobalShortcuts } from "../../state/shortcuts";
-import { AboutView } from "../modals/AboutView";
 import { EditorModals } from "../modals/EditorModals";
-import { ImageExportView } from "../modals/ImageExportView";
-import { PlateGenView } from "../modals/PlateGenView";
-import { PrintView } from "../modals/PrintView";
 import { PhIcon, type PhIconName } from "../primitives/PhIcon";
 import { CanvasViewport } from "./CanvasViewport";
 import { DetailsPane } from "./DetailsPane";
 import { LayerTree } from "./LayerTree";
 import { Toolbar } from "./Toolbar";
 import { ToolsSidebar } from "./ToolsSidebar";
+
+const WiringView = lazy(() =>
+  import("../modals/WiringView").then((m) => ({ default: m.WiringView })),
+);
+const PlateGenView = lazy(() =>
+  import("../modals/PlateGenView").then((m) => ({ default: m.PlateGenView })),
+);
+const PcbGenView = lazy(() =>
+  import("../modals/PcbGenView").then((m) => ({ default: m.PcbGenView })),
+);
+const PrintView = lazy(() =>
+  import("../modals/PrintView").then((m) => ({ default: m.PrintView })),
+);
+const ImageExportView = lazy(() =>
+  import("../modals/ImageExportView").then((m) => ({ default: m.ImageExportView })),
+);
+const AboutView = lazy(() =>
+  import("../modals/AboutView").then((m) => ({ default: m.AboutView })),
+);
 
 function Ai03Logo() {
   return (
@@ -52,6 +67,18 @@ const WORKSPACE_TOOLS: readonly WorkspaceToolOption[] = [
     label: "Plate Generator",
     description: "Generate switch plate data",
     icon: "blueprint",
+  },
+  {
+    id: "wiring",
+    label: "Matrix Wiring",
+    description: "Assign electrical rows & columns per key",
+    icon: "circuitry",
+  },
+  {
+    id: "pcb-gen",
+    label: "PCB Generator",
+    description: "Generate KiCad PCB starter project",
+    icon: "cpu",
   },
   {
     id: "print",
@@ -271,24 +298,82 @@ export function AppShell() {
         <DetailsPane />
       </Show>
 
+      {/* Matrix Wiring Workspace */}
+      <Show when={editorStore.activeGlobalTab() === "wiring"}>
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading Matrix Wiring…
+            </div>
+          }
+        >
+          <WiringView />
+        </Loading>
+      </Show>
+
       {/* Plate Generator Workspace */}
       <Show when={editorStore.activeGlobalTab() === "plate-gen"}>
-        <PlateGenView />
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading Plate Generator…
+            </div>
+          }
+        >
+          <PlateGenView />
+        </Loading>
+      </Show>
+
+      {/* KiCad 10 PCB Generator Workspace */}
+      <Show when={editorStore.activeGlobalTab() === "pcb-gen"}>
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading PCB Generator…
+            </div>
+          }
+        >
+          <PcbGenView />
+        </Loading>
       </Show>
 
       {/* 1:1 Print Workspace */}
       <Show when={editorStore.activeGlobalTab() === "print"}>
-        <PrintView />
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading Print…
+            </div>
+          }
+        >
+          <PrintView />
+        </Loading>
       </Show>
 
       {/* Image Export Workspace */}
       <Show when={editorStore.activeGlobalTab() === "image-export"}>
-        <ImageExportView />
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading Image Export…
+            </div>
+          }
+        >
+          <ImageExportView />
+        </Loading>
       </Show>
 
       {/* About & Licenses View */}
       <Show when={editorStore.activeGlobalTab() === "about"}>
-        <AboutView />
+        <Loading
+          fallback={
+            <div class="flex flex-1 items-center justify-center text-xs text-text-muted">
+              Loading About…
+            </div>
+          }
+        >
+          <AboutView />
+        </Loading>
       </Show>
 
       <EditorModals />

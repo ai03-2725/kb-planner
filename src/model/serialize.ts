@@ -1,15 +1,21 @@
 import { D, isValidDecimalStr, ONE, ZERO } from "../engine/decimal";
 import { normalizeSwitchQuirks } from "./defaults";
 import {
+  ALL_DIODE_DIRECTIONS,
+  ALL_DIODE_FOOTPRINTS,
   ALL_HOMING_TYPES,
   ALL_KEYTOP_SHADINGS,
   ALL_LEGEND_FONTS,
   ALL_LEGEND_POSITIONS,
+  ALL_MCU_TEMPLATES,
+  ALL_PCB_SIDES,
+  ALL_PCB_SWITCH_FOOTPRINTS,
   ALL_SECONDARY_MODES,
   ALL_STABILIZER_TYPES,
   ALL_SWITCH_CUTOUT_STYLES,
   ALL_SWITCH_QUIRKS,
   ALL_SWITCH_TYPES,
+  ALL_USB_TEMPLATES,
   CURRENT_SCHEMA_VERSION,
   TOOL_IDENTIFIER,
   type GridGeometry,
@@ -22,6 +28,7 @@ import {
   type LegendSlot,
   type LegendStyle,
   type NodeId,
+  type PcbGenSettings,
   type SceneNode,
   type SecondaryElement,
   type SwitchQuirkId,
@@ -52,6 +59,59 @@ function validatePositiveDecimal(value: unknown, field: string): string | null {
 function validateNonNegativeDecimal(value: unknown, field: string): string | null {
   if (!isValidDecimalStr(value)) return `${field} must be a valid decimal string`;
   if (D(value).lt(ZERO)) return `${field} must be >= 0`;
+  return null;
+}
+
+function validateNonNegativeInt(value: unknown, field: string): string | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return `${field} must be a non-negative integer`;
+  }
+  return null;
+}
+
+function validatePcbGenSettings(raw: unknown): string | null {
+  if (!isRecord(raw)) return "pcbGen must be an object";
+  if (raw.mcuTemplate !== undefined && !isOneOf(raw.mcuTemplate, ALL_MCU_TEMPLATES)) {
+    return "pcbGen.mcuTemplate is invalid";
+  }
+  if (raw.usbTemplate !== undefined && !isOneOf(raw.usbTemplate, ALL_USB_TEMPLATES)) {
+    return "pcbGen.usbTemplate is invalid";
+  }
+  if (raw.diodeFootprint !== undefined && !isOneOf(raw.diodeFootprint, ALL_DIODE_FOOTPRINTS)) {
+    return "pcbGen.diodeFootprint is invalid";
+  }
+  for (const k of [
+    "edgeCutsEnabled",
+    "useLocalGroupOrientation",
+    "deduplicateSwitches",
+    "deduplicateStabilizers",
+  ] as const) {
+    if (raw[k] !== undefined && typeof raw[k] !== "boolean") {
+      return `pcbGen.${k} must be a boolean`;
+    }
+  }
+  if (raw.edgeCutsPaddingMm !== undefined) {
+    const err = validateNonNegativeDecimal(raw.edgeCutsPaddingMm, "pcbGen.edgeCutsPaddingMm");
+    if (err) return err;
+  }
+  if (raw.diodePlacements !== undefined) {
+    if (!isRecord(raw.diodePlacements)) return "pcbGen.diodePlacements must be an object";
+    for (const [fpId, spec] of Object.entries(raw.diodePlacements)) {
+      if (!isOneOf(fpId, ALL_PCB_SWITCH_FOOTPRINTS)) {
+        return `pcbGen.diodePlacements has unknown switch footprint "${fpId}"`;
+      }
+      if (spec === undefined) continue;
+      if (!isRecord(spec)) return `pcbGen.diodePlacements.${fpId} must be an object`;
+      for (const dk of ["offsetXMm", "offsetYMm", "rotationDeg"] as const) {
+        if (!isValidDecimalStr(spec[dk])) {
+          return `pcbGen.diodePlacements.${fpId}.${dk} must be a valid decimal string`;
+        }
+      }
+      if (!isOneOf(spec.side, ALL_PCB_SIDES)) {
+        return `pcbGen.diodePlacements.${fpId}.side is invalid`;
+      }
+    }
+  }
   return null;
 }
 
@@ -202,11 +262,23 @@ function validateGroupNode(raw: Record<string, unknown>, id: NodeId, isRoot: boo
   ) {
     return `Group ${id}.switchCutoutStyle is invalid`;
   }
+  if (raw.switchRotation !== undefined && !isValidDecimalStr(raw.switchRotation)) {
+    return `Group ${id}.switchRotation must be a valid decimal string`;
+  }
+  if (
+    raw.pcbFootprintType !== undefined &&
+    !isOneOf(raw.pcbFootprintType, ALL_PCB_SWITCH_FOOTPRINTS)
+  ) {
+    return `Group ${id}.pcbFootprintType is invalid`;
+  }
   if (raw.stabilizerType !== undefined && !isOneOf(raw.stabilizerType, ALL_STABILIZER_TYPES)) {
     return `Group ${id}.stabilizerType is invalid`;
   }
   if (raw.stabilizerRotation !== undefined && !isValidDecimalStr(raw.stabilizerRotation)) {
     return `Group ${id}.stabilizerRotation must be a valid decimal string`;
+  }
+  if (raw.diodeDirection !== undefined && !isOneOf(raw.diodeDirection, ALL_DIODE_DIRECTIONS)) {
+    return `Group ${id}.diodeDirection is invalid`;
   }
   return null;
 }
@@ -283,6 +355,15 @@ function validateKeyNode(raw: Record<string, unknown>, id: NodeId): string | nul
   ) {
     return `Key ${id}.switchCutoutStyle is invalid`;
   }
+  if (raw.switchRotation !== undefined && !isValidDecimalStr(raw.switchRotation)) {
+    return `Key ${id}.switchRotation must be a valid decimal string`;
+  }
+  if (
+    raw.pcbFootprintType !== undefined &&
+    !isOneOf(raw.pcbFootprintType, ALL_PCB_SWITCH_FOOTPRINTS)
+  ) {
+    return `Key ${id}.pcbFootprintType is invalid`;
+  }
   if (raw.stabilizerType !== undefined && !isOneOf(raw.stabilizerType, ALL_STABILIZER_TYPES)) {
     return `Key ${id}.stabilizerType is invalid`;
   }
@@ -299,6 +380,14 @@ function validateKeyNode(raw: Record<string, unknown>, id: NodeId): string | nul
     ) {
       return `Key ${id}.switchQuirks must be an array of valid switch quirk IDs`;
     }
+  }
+  if (raw.matrixRow !== undefined) {
+    const err = validateNonNegativeInt(raw.matrixRow, `Key ${id}.matrixRow`);
+    if (err) return err;
+  }
+  if (raw.matrixCol !== undefined) {
+    const err = validateNonNegativeInt(raw.matrixCol, `Key ${id}.matrixCol`);
+    if (err) return err;
   }
   return null;
 }
@@ -348,6 +437,11 @@ export function deserializeDocument(rawText: string): DeserializeResult {
 
   if (parsed.canvasColor !== undefined && typeof parsed.canvasColor !== "string") {
     return { ok: false, error: "Invalid document: canvasColor must be a string." };
+  }
+
+  if (parsed.pcbGen !== undefined) {
+    const pcbErr = validatePcbGenSettings(parsed.pcbGen);
+    if (pcbErr) return { ok: false, error: `Invalid document: ${pcbErr}.` };
   }
 
   if (typeof parsed.rootGroupId !== "string" || parsed.rootGroupId === "") {
@@ -463,6 +557,9 @@ export function deserializeDocument(rawText: string): DeserializeResult {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       name: parsed.name,
       ...(parsed.canvasColor !== undefined ? { canvasColor: parsed.canvasColor } : {}),
+      ...(parsed.pcbGen !== undefined
+        ? { pcbGen: structuredClone(parsed.pcbGen) as Partial<PcbGenSettings> }
+        : {}),
       rootGroupId: parsed.rootGroupId,
       nodes: cleanNodes,
     },

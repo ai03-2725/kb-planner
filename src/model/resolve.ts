@@ -1,21 +1,26 @@
 import { D, ONE, clampDecimal, ZERO, type PrecDecimalValue } from "../engine/decimal";
 import {
+  DEFAULT_DIODE_DIRECTION,
   DEFAULT_GRID_GEOMETRY,
   DEFAULT_KEYCAP_COLOR,
   DEFAULT_KEYTOP_SETTINGS,
   DEFAULT_LEGEND_COLOR,
   DEFAULT_LEGEND_FONT,
   DEFAULT_LEGEND_FONT_SIZE,
+  DEFAULT_PCB_SWITCH_FOOTPRINT,
   DEFAULT_STABILIZER_ROTATION,
   DEFAULT_STABILIZER_TYPE,
   DEFAULT_SWITCH_CUTOUT_STYLE,
+  DEFAULT_SWITCH_ROTATION,
   DEFAULT_SWITCH_TYPE,
+  isValidPcbSwitchFootprintForSwitch,
   isValidStabilizerTypeForSwitch,
   isValidSwitchCutoutStyleForSwitch,
 } from "./defaults";
 import {
   ALL_LEGEND_POSITIONS,
   type DecimalStr,
+  type DiodeDirection,
   type GridGeometry,
   type GroupNode,
   type KeyboardDocument,
@@ -26,6 +31,7 @@ import {
   type LegendFontId,
   type LegendPosition,
   type NodeId,
+  type PcbSwitchFootprintId,
   type SceneNode,
   type StabilizerTypeId,
   type SwitchCutoutStyleId,
@@ -80,8 +86,11 @@ export interface ResolvedLegendSlot {
 export interface ResolvedManufacturingAttributes {
   switchType: InheritedValue<SwitchType>;
   switchCutoutStyle: InheritedValue<SwitchCutoutStyleId>;
+  switchRotation: InheritedValue<DecimalStr>;
+  pcbFootprintType: InheritedValue<PcbSwitchFootprintId>;
   stabilizerType: InheritedValue<StabilizerTypeId>;
   stabilizerRotation: InheritedValue<DecimalStr>;
+  diodeDirection: InheritedValue<DiodeDirection>;
 }
 
 export interface ResolvedKeyAttributes {
@@ -98,8 +107,11 @@ export interface ResolvedKeyAttributes {
   effectiveIgnoreForManufacturing: boolean;
   switchType: InheritedValue<SwitchType>;
   switchCutoutStyle: InheritedValue<SwitchCutoutStyleId>;
+  switchRotation: InheritedValue<DecimalStr>;
+  pcbFootprintType: InheritedValue<PcbSwitchFootprintId>;
   stabilizerType: InheritedValue<StabilizerTypeId>;
   stabilizerRotation: InheritedValue<DecimalStr>;
+  diodeDirection: InheritedValue<DiodeDirection>;
   disableAutoOrient: boolean;
   switchQuirks: readonly SwitchQuirkId[];
 }
@@ -199,6 +211,21 @@ export function resolveManufacturingAttributes(
     DEFAULT_SWITCH_CUTOUT_STYLE[resolvedSwitch],
   );
 
+  const switchRotation = resolveFromChain(
+    chain,
+    nodeId,
+    (n) => n.switchRotation,
+    DEFAULT_SWITCH_ROTATION,
+  );
+
+  const pcbFootprintType = resolveFromChainFiltered(
+    chain,
+    nodeId,
+    (n) => n.pcbFootprintType,
+    (val) => isValidPcbSwitchFootprintForSwitch(resolvedSwitch, val),
+    DEFAULT_PCB_SWITCH_FOOTPRINT[resolvedSwitch],
+  );
+
   const stabilizerType = resolveFromChainFiltered(
     chain,
     nodeId,
@@ -214,11 +241,22 @@ export function resolveManufacturingAttributes(
     DEFAULT_STABILIZER_ROTATION,
   );
 
+  const groups = getGroupChain(doc, nodeId);
+  const diodeDirection = resolveFromChain(
+    groups,
+    nodeId,
+    (n) => (n.type === "group" ? n.diodeDirection : undefined),
+    DEFAULT_DIODE_DIRECTION,
+  );
+
   return {
     switchType,
     switchCutoutStyle,
+    switchRotation,
+    pcbFootprintType,
     stabilizerType,
     stabilizerRotation,
+    diodeDirection,
   };
 }
 
@@ -403,8 +441,11 @@ export function resolveKeyAttributes(
     effectiveIgnoreForManufacturing,
     switchType,
     switchCutoutStyle: manufacturing.switchCutoutStyle,
+    switchRotation: manufacturing.switchRotation,
+    pcbFootprintType: manufacturing.pcbFootprintType,
     stabilizerType: manufacturing.stabilizerType,
     stabilizerRotation: manufacturing.stabilizerRotation,
+    diodeDirection: manufacturing.diodeDirection,
     disableAutoOrient: Boolean(node.disableAutoOrient),
     switchQuirks: node.switchQuirks ? [...node.switchQuirks] : [],
   };

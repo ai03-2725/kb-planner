@@ -51,6 +51,7 @@ Authoritative source files in this repository:
 | `schemaVersion` | `integer` | **Yes** | Must be the exact integer `1`. |
 | `name` | `string` | **Yes** | Human-readable project name (may be empty `""`; editor default: `"Untitled Keyboard"`). |
 | `canvasColor` | `string` | No | Optional viewport/export canvas background color (CSS hex string). When omitted, defaults to `"#1e1e1e"`. |
+| `pcbGen` | `Partial<PcbGenSettings>` | No | Optional persisted KiCad 10 PCB generator settings (MCU/USB templates, diode footprint, placeholder `Edge.Cuts`, deduplication flags, and per-switch diode placement overrides). |
 | `rootGroupId` | `string` (`NodeId`) | **Yes** | Non-empty ID pointing to a `GroupNode` in `nodes` whose `parentId` is `null` (typically `"root"`). |
 | `nodes` | `object` | **Yes** | Flat map of `NodeId -> GroupNode | KeyNode` representing the entire scene tree. |
 
@@ -99,8 +100,14 @@ All enum values are case-sensitive exact string literals:
 | `LegendFontId` | `"google-sans-flex"`, `"inter"`, `"outfit"`, `"line-seed-jp"`, `"noto-sans"` | Curated self-hosted typeface ID (see table below). |
 | `SwitchType` | `"Cherry MX"`, `"Kailh Choc V1 (CPG13500)"`, `"Kailh Choc V2 (CPG135301)"`, `"Gateron Low Profile 2.0"`, `"Gateron Low Profile 3.0"`, `"Alps SKCM/L"`, `"Omron B3G/-S"`, `"NMB Hi-Tek 725"` | Manufacturing switch footprint identifier. |
 | `SwitchCutoutStyleId` | `"mx-14"`, `"choc-v1-13.8"`, `"choc-v1-14"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`, `"omron-b3gs"`, `"hitek-725"` | Plate switch cutout style identifier (compatibility-filtered by resolved `SwitchType`). |
-| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"costar"`, `"choc-v1"`, `"choc-v2-pcb"`, `"choc-v2-plate-a"`, `"choc-v2-plate-b"`, `"gateron-lp"`, `"alps-aek"`, `"alps-at101"`, `"hitek-725-4th"` | Plate stabilizer cutout type identifier (compatibility-filtered by resolved `SwitchType`). |
-| `SwitchQuirkId` | `"mx-6u-offcenter"` | Per-key manufacturing quirk identifier passed to switch/stabilizer cutout generators. |
+| `PcbSwitchFootprintId` | `"mx"`, `"mx-hotswap"`, `"mx-skcm-hybrid"`, `"alps-skcm"`, `"choc-v1"`, `"choc-v1-hotswap"`, `"choc-v2"`, `"choc-v2-hotswap"`, `"glp2-oval"`, `"glp2-round"`, `"glp2-hotswap"`, `"glp3"`, `"glp3-hotswap"`, `"omron-b3g"`, `"hitek-725"` | `MX_V2i.pretty` KiCad 10 switch footprint identifier (compatibility-filtered by resolved `SwitchType`). |
+| `StabilizerTypeId` | `"none"`, `"mx-basic"`, `"mx-small"`, `"mx-spec"`, `"costar"`, `"choc-v1"`, `"choc-v2-pcb"`, `"choc-v2-plate-a"`, `"choc-v2-plate-b"`, `"gateron-lp"`, `"alps-aek"`, `"alps-at101"`, `"hitek-725-4th"` | Plate & PCB stabilizer cutout/footprint type identifier (compatibility-filtered by resolved `SwitchType`). |
+| `DiodeDirection` | `"col2row"`, `"row2col"` | Matrix diode polarity direction (`"col2row"` = cathode toward row; `"row2col"` = cathode toward column). |
+| `DiodeFootprintId` | `"sod-123"`, `"sod-123w"`, `"do-35"` | Built-in KiCad 10 diode footprint choice (`D_SOD-123`, `Nexperia_CFP3_SOD-123W`, `D_DO-35_SOD27_P7.62mm_Horizontal`). |
+| `PcbSide` | `"F.Cu"`, `"B.Cu"` | PCB copper layer side for diode placement. |
+| `McuTemplateId` | `"none"`, `"ch32x035c8t6"`, `"rp2040"`, `"stm32f072cbt6"` | Selectable KiCad 10 MCU starter template. |
+| `UsbTemplateId` | `"none"`, `"usb-type-c-31-m-12"`, `"usb-udb"` | Selectable KiCad 10 USB interface starter template. |
+| `SwitchQuirkId` | `"mx-6u-offcenter"` | Per-key manufacturing quirk identifier passed to switch/stabilizer cutout and PCB placement generators. |
 | `LegendPosition` | `"top-left"`, `"top-center"`, `"top-right"`, `"center-left"`, `"center-center"`, `"center-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`, `"front-left"`, `"front-center"`, `"front-right"` | 12 legend slots (9 top-surface + 3 front-bevel). |
 
 #### Legend Font Metadata (`LegendFontId`)
@@ -177,8 +184,11 @@ A group establishes a local coordinate frame (with its own grid pitch, origin, a
 | `ignoreForManufacturing` | `boolean` | **Yes** | boolean | Excludes descendants from manufacturing outputs (plates/PCBs/BOM). **Ignored when set on root group**; non-overridable OR on subgroups. |
 | `switchType` | `SwitchType` | No | enum | Inheritable physical switch type. |
 | `switchCutoutStyle` | `SwitchCutoutStyleId` | No | enum | Inheritable plate switch cutout style (ignored during resolution if incompatible with resolved `switchType`). |
-| `stabilizerType` | `StabilizerTypeId` | No | enum | Inheritable plate stabilizer cutout type (ignored during resolution if incompatible with resolved `switchType`). |
+| `switchRotation` | `DecimalStr` | No | finite, **degrees CW** | Inheritable switch-only rotation applied after `autoOriented` in both plate cutouts and PCB switch footprints (default `"0"`; does not rotate stabilizers). |
+| `pcbFootprintType` | `PcbSwitchFootprintId` | No | enum | Inheritable KiCad `MX_V2i` switch footprint (ignored during resolution if incompatible with resolved `switchType`). |
+| `stabilizerType` | `StabilizerTypeId` | No | enum | Inheritable plate & PCB stabilizer type (ignored during resolution if incompatible with resolved `switchType`). |
 | `stabilizerRotation` | `DecimalStr` | No | finite, **degrees CW** | Inheritable stabilizer rotation relative to the key (default `"0"`; e.g., `"180"` flips wire north ↔ south). |
+| `diodeDirection` | `DiodeDirection` | No | enum | Inheritable group-level matrix diode direction (`"col2row"` default on root, or `"row2col"`). |
 
 ### 4.2 `KeyNode` (`type: "key"`)
 
@@ -208,10 +218,14 @@ A key defines a single switch position (at the center of its base element) and k
 | `ignoreForManufacturing` | `boolean` | **Yes** | boolean | Marks non-switch decorative/informational elements (e.g., layout title plaques, blockers). Combined via OR with non-root ancestor groups. |
 | `switchType` | `SwitchType` | No | enum | Per-key override of physical switch type. |
 | `switchCutoutStyle` | `SwitchCutoutStyleId` | No | enum | Per-key override of plate switch cutout style. |
-| `stabilizerType` | `StabilizerTypeId` | No | enum | Per-key override of plate stabilizer cutout type. |
+| `switchRotation` | `DecimalStr` | No | finite, **degrees CW** | Per-key override of switch-only manufacturing rotation (applied after `autoOriented`). |
+| `pcbFootprintType` | `PcbSwitchFootprintId` | No | enum | Per-key override of KiCad `MX_V2i` switch footprint. |
+| `stabilizerType` | `StabilizerTypeId` | No | enum | Per-key override of plate & PCB stabilizer type. |
 | `stabilizerRotation` | `DecimalStr` | No | finite, **degrees CW** | Per-key override of stabilizer rotation relative to the key. |
 | `disableAutoOrient` | `boolean` | No | boolean | Per-key flag (default `false`). When `true`, disables automatic `+90°` CW manufacturing rotation on vertical keys (`height > width` in `U`). |
 | `switchQuirks` | `SwitchQuirkId[]` | No | array of enum | Per-key list of edge-case manufacturing quirks (deduplicated & sorted; e.g. `["mx-6u-offcenter"]`). |
+| `matrixRow` | `integer` | No | integer `>= 0` | Per-key electrical matrix row index (`0`-indexed) for PCB wiring/export. |
+| `matrixCol` | `integer` | No | integer `>= 0` | Per-key electrical matrix column index (`0`-indexed) for PCB wiring/export. |
 
 ### 4.3 Sub-Object Definitions
 
@@ -292,8 +306,11 @@ For the following properties, walk from the inspected node up to `rootGroup` and
 | `legendFont` | Key → Groups | `"google-sans-flex"` |
 | `switchType` | Key → Groups | `"Cherry MX"` |
 | `switchCutoutStyle` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-14"`, `"choc-v1-13.8"`, `"choc-v2-14"`, `"glp2-14"`, `"glp3-14"`, `"alps-skcm"`, `"omron-b3gs"`, `"hitek-725"`) |
+| `switchRotation` | Key → Groups | `"0"` |
+| `pcbFootprintType` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx"`, `"choc-v1"`, `"choc-v2"`, `"glp2-oval"`, `"glp3"`, `"alps-skcm"`, `"omron-b3g"`, `"hitek-725"`) |
 | `stabilizerType` | Key → Groups *(compatibility-filtered by resolved `switchType`)* | Switch default (`"mx-basic"` for Cherry MX, `"choc-v1"` for Kailh Choc V1, `"choc-v2-plate-b"` for Kailh Choc V2, `"gateron-lp"` for Gateron Low Profile 2.0 / 3.0, `"alps-aek"` for Alps SKCM/L, `"alps-at101"` for Omron B3G/-S, `"hitek-725-4th"` for Hi-Tek 725) |
 | `stabilizerRotation` | Key → Groups | `"0"` |
+| `diodeDirection` | Ancestor **groups only** | `"col2row"` |
 
 #### Linked-Field Post-Processing (Important!)
 
@@ -485,6 +502,7 @@ The schema below captures all structural, type, enum, and string-format constrai
     "schemaVersion": { "const": 1 },
     "name": { "type": "string" },
     "canvasColor": { "type": "string" },
+    "pcbGen": { "$ref": "#/$defs/PcbGenSettingsPartial" },
     "rootGroupId": { "type": "string", "minLength": 1 },
     "nodes": {
       "type": "object",
@@ -571,6 +589,75 @@ The schema below captures all structural, type, enum, and string-format constrai
     "SwitchQuirkId": {
       "type": "string",
       "enum": ["mx-6u-offcenter"]
+    },
+    "PcbSwitchFootprintId": {
+      "type": "string",
+      "enum": [
+        "mx",
+        "mx-hotswap",
+        "mx-skcm-hybrid",
+        "alps-skcm",
+        "choc-v1",
+        "choc-v1-hotswap",
+        "choc-v2",
+        "choc-v2-hotswap",
+        "glp2-oval",
+        "glp2-round",
+        "glp2-hotswap",
+        "glp3",
+        "glp3-hotswap",
+        "omron-b3g",
+        "hitek-725"
+      ]
+    },
+    "DiodeDirection": {
+      "type": "string",
+      "enum": ["col2row", "row2col"]
+    },
+    "DiodeFootprintId": {
+      "type": "string",
+      "enum": ["sod-123", "sod-123w", "do-35"]
+    },
+    "PcbSide": {
+      "type": "string",
+      "enum": ["F.Cu", "B.Cu"]
+    },
+    "McuTemplateId": {
+      "type": "string",
+      "enum": ["none", "ch32x035c8t6", "rp2040", "stm32f072cbt6"]
+    },
+    "UsbTemplateId": {
+      "type": "string",
+      "enum": ["none", "usb-type-c-31-m-12", "usb-udb"]
+    },
+    "DiodePlacementSpec": {
+      "type": "object",
+      "required": ["offsetXMm", "offsetYMm", "rotationDeg", "side"],
+      "additionalProperties": false,
+      "properties": {
+        "offsetXMm": { "$ref": "#/$defs/DecimalStr" },
+        "offsetYMm": { "$ref": "#/$defs/DecimalStr" },
+        "rotationDeg": { "$ref": "#/$defs/DecimalStr" },
+        "side": { "$ref": "#/$defs/PcbSide" }
+      }
+    },
+    "PcbGenSettingsPartial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mcuTemplate": { "$ref": "#/$defs/McuTemplateId" },
+        "usbTemplate": { "$ref": "#/$defs/UsbTemplateId" },
+        "diodeFootprint": { "$ref": "#/$defs/DiodeFootprintId" },
+        "edgeCutsEnabled": { "type": "boolean" },
+        "edgeCutsPaddingMm": { "$ref": "#/$defs/DecimalStr" },
+        "useLocalGroupOrientation": { "type": "boolean" },
+        "deduplicateSwitches": { "type": "boolean" },
+        "deduplicateStabilizers": { "type": "boolean" },
+        "diodePlacements": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/DiodePlacementSpec" }
+        }
+      }
     },
     "KeycapSizeSettingsPartial": {
       "type": "object",
@@ -717,8 +804,11 @@ The schema below captures all structural, type, enum, and string-format constrai
         "ignoreForManufacturing": { "type": "boolean" },
         "switchType": { "$ref": "#/$defs/SwitchType" },
         "switchCutoutStyle": { "$ref": "#/$defs/SwitchCutoutStyleId" },
+        "switchRotation": { "$ref": "#/$defs/DecimalStr" },
+        "pcbFootprintType": { "$ref": "#/$defs/PcbSwitchFootprintId" },
         "stabilizerType": { "$ref": "#/$defs/StabilizerTypeId" },
-        "stabilizerRotation": { "$ref": "#/$defs/DecimalStr" }
+        "stabilizerRotation": { "$ref": "#/$defs/DecimalStr" },
+        "diodeDirection": { "$ref": "#/$defs/DiodeDirection" }
       }
     },
     "KeyNode": {
@@ -763,6 +853,8 @@ The schema below captures all structural, type, enum, and string-format constrai
         "ignoreForManufacturing": { "type": "boolean" },
         "switchType": { "$ref": "#/$defs/SwitchType" },
         "switchCutoutStyle": { "$ref": "#/$defs/SwitchCutoutStyleId" },
+        "switchRotation": { "$ref": "#/$defs/DecimalStr" },
+        "pcbFootprintType": { "$ref": "#/$defs/PcbSwitchFootprintId" },
         "stabilizerType": { "$ref": "#/$defs/StabilizerTypeId" },
         "stabilizerRotation": { "$ref": "#/$defs/DecimalStr" },
         "disableAutoOrient": { "type": "boolean" },
@@ -770,7 +862,9 @@ The schema below captures all structural, type, enum, and string-format constrai
           "type": "array",
           "items": { "$ref": "#/$defs/SwitchQuirkId" },
           "uniqueItems": true
-        }
+        },
+        "matrixRow": { "type": "integer", "minimum": 0 },
+        "matrixCol": { "type": "integer", "minimum": 0 }
       }
     }
   }
